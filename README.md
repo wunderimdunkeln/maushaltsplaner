@@ -10,7 +10,8 @@ Läuft als installierbare Web-App (PWA) auf iPhone und Android, Daten liegen in 
 
 ## Datenmodell
 - `users/{uid}`: Name, `householdId`
-- `households/{id}`: Name, `members` (UIDs), `inviteCode`
+- `households/{id}`: Name, `members` (UIDs), `memberNames` (UID → Vorname), `inviteCode`
+- `households/{id}/expenses`: Ausgaben und Ausgleichszahlungen (Beträge in Cent, `paidBy`, `shares` je UID)
 - `households/{id}/...`: alle Haushaltsdaten (Einkaufsliste, Rezepte, ...), nur für Mitglieder
 - `invites/{code}`: verweist auf den Haushalt, damit der Partner per Code beitreten kann
 

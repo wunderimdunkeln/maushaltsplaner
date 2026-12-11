@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { enablePush, pushState, registerDevice, sendTest, type PushState } from '../notifications'
 import { logout, saveDisplayName, useSession } from '../session'
+import Costs from '../costs/Costs'
 import ShoppingList from '../shopping/ShoppingList'
 import Recipes from '../recipes/Recipes'
 import { extractUrl } from '../recipes/api'
@@ -167,7 +168,7 @@ export default function Home() {
           />
         )}
         {tab === 'tasks' && <Placeholder text="Aufgaben folgen später." />}
-        {tab === 'costs' && <Placeholder text="Die Kostenteilung folgt später." />}
+        {tab === 'costs' && <Costs />}
         {tab === 'settings' && <Settings />}
       </main>
       <nav className="tabbar">
