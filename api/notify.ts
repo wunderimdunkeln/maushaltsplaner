@@ -1,4 +1,5 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
+import { verifyUser } from './_lib/auth.js'
 // Firebase-Admin wird erst im Handler geladen, damit Ladefehler als lesbare Meldung zurückkommen
 let getFirestore: typeof import('firebase-admin/firestore').getFirestore
 let FieldValue: typeof import('firebase-admin/firestore').FieldValue
@@ -22,22 +23,6 @@ async function initAdmin() {
   initializeApp({ credential: cert(account) })
 }
 
-// Anmelde-Token über die Firebase-Auth-REST-API prüfen (vermeidet firebase-admin/auth,
-// das auf Vercel wegen eines ESM-Problems in jwks-rsa/jose nicht lädt)
-const WEB_API_KEY = 'AIzaSyB51sF81vJjR4EPQJjcXCFEtYJUdqxNSII'
-async function verifyUser(idToken: string): Promise<string> {
-  if (!idToken) throw new Error('Nicht angemeldet')
-  const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${WEB_API_KEY}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ idToken }),
-  })
-  const data = (await r.json()) as { users?: { localId: string }[] }
-  const uid = data.users?.[0]?.localId
-  if (!r.ok || !uid) throw new Error('Anmeldung ungültig')
-  return uid
-}
-
 // Nur den Vornamen zeigen; bei einer E-Mail-Adresse den Teil vor dem @ (bis zum ersten Punkt)
 function firstName(raw: string) {
   const base = raw.includes('@') ? raw.split('@')[0].split(/[._+-]/)[0] : raw.trim().split(/\s+/)[0]
@@ -54,8 +39,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') return res.status(405).end()
   try {
     await initAdmin()
-    const idToken = (req.headers.authorization ?? '').replace(/^Bearer /, '')
-    const uid = await verifyUser(idToken)
+    const uid = await verifyUser(req.headers.authorization)
 
     const { householdId, added = [], checked = [], test = false } = req.body as {
       householdId: string

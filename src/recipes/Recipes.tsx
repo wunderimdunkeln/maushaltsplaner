@@ -1,0 +1,186 @@
+import { collection, onSnapshot, orderBy, query } from 'firebase/firestore'
+import { useEffect, useMemo, useState } from 'react'
+import { db } from '../firebase'
+import { useSession } from '../session'
+import { deleteRecipe, importFromUrl, saveRecipe } from './api'
+import RecipeEditor from './RecipeEditor'
+import RecipeView from './RecipeView'
+import { emptyDraft, type Recipe, type RecipeDraft } from './types'
+
+type View =
+  | { mode: 'list' }
+  | { mode: 'add' }
+  | { mode: 'view'; id: string }
+  | { mode: 'edit'; id?: string; draft: RecipeDraft }
+
+export default function Recipes({ sharedUrl, onSharedHandled }: { sharedUrl?: string; onSharedHandled?: () => void }) {
+  const { household, profile, user } = useSession()
+  const hid = household!.id
+  const [recipes, setRecipes] = useState<Recipe[]>([])
+  const [view, setView] = useState<View>({ mode: 'list' })
+  const [search, setSearch] = useState('')
+  const [filter, setFilter] = useState<string | null>(null)
+  const [url, setUrl] = useState('')
+  const [importing, setImporting] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(
+    () =>
+      onSnapshot(query(collection(db, 'households', hid, 'recipes'), orderBy('title')), (snap) =>
+        setRecipes(snap.docs.map((d) => ({ id: d.id, notes: '', ...d.data() }) as Recipe)),
+      ),
+    [hid],
+  )
+
+  async function runImport(link: string) {
+    setError('')
+    setImporting(true)
+    try {
+      const draft = await importFromUrl(link)
+      if (!draft.ingredients.length && !draft.steps.length) {
+        setError('Auf der Seite wurde kein vollständiges Rezept gefunden. Titel und Bild sind übernommen, den Rest kannst du ergänzen.')
+      }
+      setView({ mode: 'edit', draft })
+      setUrl('')
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Import fehlgeschlagen.')
+      setView({ mode: 'add' })
+    } finally {
+      setImporting(false)
+    }
+  }
+
+  // Über "Teilen" an die App geschickter Link
+  useEffect(() => {
+    if (!sharedUrl) return
+    onSharedHandled?.()
+    setUrl(sharedUrl)
+    runImport(sharedUrl)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sharedUrl])
+
+  const allCategories = useMemo(() => Array.from(new Set(recipes.flatMap((r) => r.categories))).sort(), [recipes])
+  const shown = recipes.filter(
+    (r) =>
+      (!filter || r.categories.includes(filter)) &&
+      (!search.trim() ||
+        r.title.toLowerCase().includes(search.toLowerCase()) ||
+        r.ingredients.some((i) => i.toLowerCase().includes(search.toLowerCase()))),
+  )
+
+  const back = (
+    <button className="link back" onClick={() => { setView({ mode: 'list' }); setError('') }}>
+      ‹ Alle Rezepte
+    </button>
+  )
+
+  if (view.mode === 'view') {
+    const recipe = recipes.find((r) => r.id === view.id)
+    if (!recipe) return back
+    const { id, ...draft } = recipe
+    return (
+      <div className="stack">
+        {back}
+        <RecipeView recipe={recipe} onEdit={() => setView({ mode: 'edit', id, draft })} />
+      </div>
+    )
+  }
+
+  if (view.mode === 'edit') {
+    return (
+      <div className="stack">
+        {back}
+        {error && <p className="error">{error}</p>}
+        <RecipeEditor
+          key={view.id ?? 'new'}
+          initial={view.draft}
+          allCategories={allCategories}
+          onCancel={() => setView(view.id ? { mode: 'view', id: view.id } : { mode: 'list' })}
+          onSave={async (draft) => {
+            const id = await saveRecipe(hid, draft, view.id, profile?.displayName ?? user?.email ?? '')
+            setError('')
+            setView({ mode: 'view', id })
+          }}
+          onDelete={
+            view.id
+              ? async () => {
+                  if (!confirm('Rezept wirklich löschen?')) return
+                  await deleteRecipe(hid, view.id!)
+                  setView({ mode: 'list' })
+                }
+              : undefined
+          }
+        />
+      </div>
+    )
+  }
+
+  if (view.mode === 'add') {
+    return (
+      <div className="stack">
+        {back}
+        <section className="card stack">
+          <h2>Aus Link importieren</h2>
+          <p className="muted small">Link zu einem Rezept einfügen, z. B. von Chefkoch, Lecker oder einem Foodblog.</p>
+          <form
+            className="add-row inline"
+            onSubmit={(e) => {
+              e.preventDefault()
+              runImport(url.trim())
+            }}
+          >
+            <input type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" />
+            <button className="primary" disabled={importing || !url.trim()}>
+              {importing ? '…' : 'Laden'}
+            </button>
+          </form>
+          {importing && <p className="muted small">Rezept wird gelesen …</p>}
+          {error && <p className="error">{error}</p>}
+        </section>
+        <button onClick={() => setView({ mode: 'edit', draft: emptyDraft() })}>✏️ Selbst eingeben</button>
+      </div>
+    )
+  }
+
+  return (
+    <div className="stack">
+      {importing && <p className="muted small">Geteiltes Rezept wird gelesen …</p>}
+      <div className="add-row">
+        <input placeholder="Rezepte oder Zutaten suchen" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <button className="primary" aria-label="Rezept hinzufügen" onClick={() => { setError(''); setView({ mode: 'add' }) }}>
+          +
+        </button>
+      </div>
+      {allCategories.length > 0 && (
+        <div className="chips scroll">
+          <button className={filter === null ? 'chip active' : 'chip'} onClick={() => setFilter(null)}>
+            Alle
+          </button>
+          {allCategories.map((c) => (
+            <button key={c} className={filter === c ? 'chip active' : 'chip'} onClick={() => setFilter(filter === c ? null : c)}>
+              {c}
+            </button>
+          ))}
+        </div>
+      )}
+      {recipes.length === 0 && (
+        <p className="muted placeholder">
+          Noch keine Rezepte. Tippe auf <b>+</b>, um eins per Link zu importieren.
+        </p>
+      )}
+      <div className="recipe-grid">
+        {shown.map((r) => (
+          <button key={r.id} className="recipe-card" onClick={() => setView({ mode: 'view', id: r.id })}>
+            {r.imageUrl ? (
+              <img src={r.imageUrl} alt="" loading="lazy" referrerPolicy="no-referrer" />
+            ) : (
+              <div className="noimg">🍲</div>
+            )}
+            <span className="t">{r.title}</span>
+            {r.totalTime && <span className="muted small">{r.totalTime}</span>}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}

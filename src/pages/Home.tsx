@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { enablePush, pushState, registerDevice, sendTest, type PushState } from '../notifications'
 import { logout, saveDisplayName, useSession } from '../session'
 import ShoppingList from '../shopping/ShoppingList'
+import Recipes from '../recipes/Recipes'
+import { extractUrl } from '../recipes/api'
 
 const tabs = [
   { id: 'shopping', label: 'Einkauf', icon: '🛒' },
@@ -132,8 +134,15 @@ function Settings() {
   )
 }
 
+// Link, der über "Teilen" an die App geschickt wurde (Android)
+function readSharedUrl() {
+  const p = new URLSearchParams(window.location.search)
+  return extractUrl([p.get('url'), p.get('text'), p.get('title')].filter(Boolean).join(' '))
+}
+
 export default function Home() {
-  const [tab, setTab] = useState<TabId>('shopping')
+  const [sharedUrl, setSharedUrl] = useState(readSharedUrl)
+  const [tab, setTab] = useState<TabId>(sharedUrl ? 'recipes' : 'shopping')
   const { user } = useSession()
   // Geräte-Token aktuell halten, wenn Benachrichtigungen schon erlaubt sind
   useEffect(() => {
@@ -148,7 +157,15 @@ export default function Home() {
       <header className="topbar">{current.label}</header>
       <main className="content">
         {tab === 'shopping' && <ShoppingList />}
-        {tab === 'recipes' && <Placeholder text="Rezepte kommen in Schritt 3." />}
+        {tab === 'recipes' && (
+          <Recipes
+            sharedUrl={sharedUrl}
+            onSharedHandled={() => {
+              setSharedUrl('')
+              window.history.replaceState(null, '', '/')
+            }}
+          />
+        )}
         {tab === 'tasks' && <Placeholder text="Aufgaben folgen später." />}
         {tab === 'costs' && <Placeholder text="Die Kostenteilung folgt später." />}
         {tab === 'settings' && <Settings />}
