@@ -6,7 +6,5 @@
     <circle cx="290" cy="318" r="24"/>
     <path d="M206 436v-60a50 50 0 0 1 100 0v60z"/>
   </g>
-  <path d="M312 400q30-10 38-48" stroke="#2f7d5b" stroke-width="18" fill="none" stroke-linecap="round"/>
-  <circle cx="352" cy="348" r="15" fill="#2f7d5b"/>
   <g fill="#fff"><circle cx="242" cy="370" r="7"/><circle cx="270" cy="370" r="7"/></g>
 </svg>
