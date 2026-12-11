@@ -17,6 +17,7 @@ import { db } from '../firebase'
 import { noteAdded, noteChecked, noteRemoved } from '../notifications'
 import { useSession } from '../session'
 import { CATEGORIES, categoryOf, guessCategory, normalize, type CategoryId } from './categories'
+import { DEFAULT_SHOP, forgetCheck, itemKey, learnCheck, movedValue, routeValue, type Shop } from './route'
 
 type Item = {
   id: string
@@ -28,6 +29,7 @@ type Item = {
 }
 // Gelöschte Artikel, damit „Rückgängig“ sie wiederherstellen kann
 type Removed = { text: string; items: Item[] }
+type SortMode = 'route' | 'category'
 type HistoryEntry = { id: string; name: string; category: CategoryId; count: number }
 
 export default function ShoppingList() {
@@ -40,9 +42,14 @@ export default function ShoppingList() {
   const [hint, setHint] = useState('')
   const [undo, setUndo] = useState<Removed | null>(null)
   const undoTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const [shops, setShops] = useState<Shop[]>([])
+  const [shopId, setShopId] = useState(() => localStorage.getItem(`mhp-shop-${hid}`) ?? DEFAULT_SHOP.id)
+  const [mode, setMode] = useState<SortMode>(() => (localStorage.getItem('mhp-sort') === 'category' ? 'category' : 'route'))
+  const [shopMenu, setShopMenu] = useState(false)
 
   const itemsCol = collection(db, 'households', hid, 'shoppingItems')
   const historyCol = collection(db, 'households', hid, 'itemHistory')
+  const shopsCol = collection(db, 'households', hid, 'shops')
 
   useEffect(
     () =>
@@ -60,8 +67,27 @@ export default function ShoppingList() {
     [hid],
   )
 
+  useEffect(
+    () =>
+      onSnapshot(query(collection(db, 'households', hid, 'shops'), orderBy('name')), (snap) =>
+        setShops(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Shop)),
+      ),
+    [hid],
+  )
+
+  const shopList = shops.length > 0 ? shops : [DEFAULT_SHOP]
+  const shop = shopList.find((s) => s.id === shopId) ?? shopList[0]
+
   const open = items.filter((i) => !i.checked)
   const done = items.filter((i) => i.checked)
+  // Offene Artikel in Laufweg-Reihenfolge des gewählten Ladens
+  const route = useMemo(
+    () =>
+      open
+        .map((i) => ({ item: i, value: routeValue(shop, itemKey(normalize(i.name)), i.category) }))
+        .sort((a, b) => a.value - b.value),
+    [open, shop],
+  )
   const groups = useMemo(
     () =>
       CATEGORIES.map((c) => ({ ...c, items: open.filter((i) => categoryOf(i.category).id === c.id) })).filter(
@@ -110,6 +136,12 @@ export default function ShoppingList() {
 
   function toggle(item: Item) {
     noteChecked(hid, item.name, !item.checked)
+    if (item.checked) forgetCheck(hid)
+    else {
+      // Abhak-Reihenfolge lernen, damit die Liste beim nächsten Einkauf im Laufweg steht
+      const learned = learnCheck(hid, shop, itemKey(normalize(item.name)), item.category, open.length)
+      if (learned) setDoc(doc(shopsCol, shop.id), { name: shop.name, ...learned }, { merge: true })
+    }
     return updateDoc(doc(itemsCol, item.id), { checked: !item.checked })
   }
 
@@ -119,6 +151,65 @@ export default function ShoppingList() {
     undoTimer.current = setTimeout(() => setUndo(null), 6000)
   }
   useEffect(() => () => clearTimeout(undoTimer.current), [])
+  function move(item: Item, dir: -1 | 1) {
+    const index = route.findIndex((r) => r.item.id === item.id)
+    const value = movedValue(
+      route.map((r) => r.value),
+      index,
+      dir,
+    )
+    if (value === null) return
+    return setDoc(doc(shopsCol, shop.id), { name: shop.name, pos: { [itemKey(normalize(item.name))]: value } }, { merge: true })
+  }
+
+  function chooseShop(id: string) {
+    if (mode === 'route' && id === shop.id) {
+      setShopMenu(!shopMenu)
+      return
+    }
+    setShopMenu(false)
+    setShopId(id)
+    setMode('route')
+    localStorage.setItem(`mhp-shop-${hid}`, id)
+    localStorage.setItem('mhp-sort', 'route')
+  }
+
+  function chooseCategories() {
+    setShopMenu(false)
+    setMode('category')
+    localStorage.setItem('mhp-sort', 'category')
+  }
+
+  async function addShop() {
+    const name = prompt('Name des Ladens (z. B. „Rewe Hauptstraße“):')?.trim()
+    if (!name) return
+    // Der erste Laden übernimmt, was bisher für den Standard-Laden gelernt wurde
+    const ref = shops.length === 0 ? doc(shopsCol, DEFAULT_SHOP.id) : doc(shopsCol)
+    await setDoc(ref, { name }, { merge: true })
+    setShopMenu(false)
+    setShopId(ref.id)
+    setMode('route')
+    localStorage.setItem(`mhp-shop-${hid}`, ref.id)
+    localStorage.setItem('mhp-sort', 'route')
+  }
+
+  async function renameShop() {
+    setShopMenu(false)
+    const name = prompt('Neuer Name:', shop.name)?.trim()
+    if (name) await setDoc(doc(shopsCol, shop.id), { name }, { merge: true })
+  }
+
+  async function resetShop() {
+    setShopMenu(false)
+    if (!confirm(`Gelernte Reihenfolge für „${shop.name}“ vergessen?`)) return
+    await setDoc(doc(shopsCol, shop.id), { name: shop.name, pos: {}, catPos: {} })
+  }
+
+  async function deleteShop() {
+    setShopMenu(false)
+    if (!confirm(`„${shop.name}“ mit der gelernten Reihenfolge löschen?`)) return
+    await deleteDoc(doc(shopsCol, shop.id))
+  }
 
   function remove(item: Item) {
     if (!item.checked) noteRemoved(hid, item.name)
@@ -152,13 +243,14 @@ export default function ShoppingList() {
     await batch.commit()
   }
 
-  function renderRow(item: Item) {
+  function renderRow(item: Item, showIcon = false) {
     return (
       <li key={item.id} className={`item ${item.checked ? 'checked' : ''}`}>
         <button className="check" aria-label={item.checked ? 'Wieder offen' : 'Abhaken'} onClick={() => toggle(item)}>
           {item.checked ? '✓' : ''}
         </button>
         <span className="name" onClick={() => toggle(item)}>
+          {showIcon && <span className="cat-icon">{categoryOf(item.category).icon}</span>}
           {item.name}
         </span>
         {!item.checked && (
@@ -173,6 +265,16 @@ export default function ShoppingList() {
         )}
         {editing === item.id && (
           <div className="chips">
+            {mode === 'route' && (
+              <>
+                <button className="chip" onClick={() => move(item, -1)}>
+                  ⬆️ Früher
+                </button>
+                <button className="chip" onClick={() => move(item, 1)}>
+                  ⬇️ Später
+                </button>
+              </>
+            )}
             {CATEGORIES.map((c) => (
               <button
                 key={c.id}
@@ -216,15 +318,53 @@ export default function ShoppingList() {
       )}
       {hint && <p className="muted small">{hint}</p>}
 
+      <div className="chips scroll shop-bar">
+        {shopList.map((s) => (
+          <button
+            key={s.id}
+            className={mode === 'route' && s.id === shop.id ? 'chip active' : 'chip'}
+            onClick={() => chooseShop(s.id)}
+          >
+            🛒 {s.name}
+            {mode === 'route' && s.id === shop.id ? ' ▾' : ''}
+          </button>
+        ))}
+        <button className={mode === 'category' ? 'chip active' : 'chip'} onClick={chooseCategories}>
+          🗂️ Kategorien
+        </button>
+        <button className="chip" onClick={addShop} aria-label="Laden hinzufügen">
+          ＋ Laden
+        </button>
+      </div>
+      {shopMenu && mode === 'route' && (
+        <div className="chips">
+          <button className="chip" onClick={renameShop}>
+            ✏️ Umbenennen
+          </button>
+          <button className="chip" onClick={resetShop}>
+            🔄 Reihenfolge vergessen
+          </button>
+          {shops.some((s) => s.id === shop.id) && (
+            <button className="chip danger" onClick={deleteShop}>
+              🗑️ Laden löschen
+            </button>
+          )}
+        </div>
+      )}
+
       {open.length === 0 && <p className="muted placeholder">Die Liste ist leer. 🎉</p>}
 
-      {groups.map((g) => (
+      {mode === 'route' && open.length > 0 && (
+        <ul className="list card">{route.map((r) => renderRow(r.item, true))}</ul>
+      )}
+
+      {mode === 'category' && groups.map((g) => (
         <section key={g.id}>
           <h3 className="group-title">
             {g.icon} {g.label}
           </h3>
           <ul className="list card">
-            {g.items.map(renderRow)}
+            {g.items.map((i) => renderRow(i))}
           </ul>
         </section>
       ))}
@@ -238,7 +378,7 @@ export default function ShoppingList() {
             </button>
           </div>
           <ul className="list card">
-            {done.map(renderRow)}
+            {done.map((i) => renderRow(i))}
           </ul>
         </section>
       )}

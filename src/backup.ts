@@ -6,6 +6,7 @@ import { db } from './firebase'
 const COLLECTIONS = [
   'shoppingItems',
   'itemHistory',
+  'shops',
   'recipes',
   'tasks',
   'taskLog',
