@@ -1,0 +1,32 @@
+/* Haushaltsaufgaben */
+.task-form { max-width: none; }
+.task-form select { font: inherit; font-size: 16px; padding: 0.7rem; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--text); }
+.every-row { display: flex; align-items: center; gap: 0.5rem; }
+.every-input { width: 4.5rem; text-align: center; }
+.date-row { display: flex; align-items: center; gap: 0.5rem; }
+.date-row button { white-space: nowrap; padding: 0.5rem; }
+.toggle-row { display: flex; gap: 0.6rem; align-items: flex-start; cursor: pointer; }
+.toggle-row input { width: 1.3rem; height: 1.3rem; flex: none; margin: 0.1rem 0 0; accent-color: var(--green); }
+.rotation { gap: 0.4rem; }
+.rotation-row { display: flex; align-items: center; justify-content: space-between; }
+.task-summary { max-width: none; text-align: center; }
+.task-summary p { margin: 0.15rem 0; }
+.task-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.task-toolbar .chips { width: auto; }
+.task-toolbar > button { white-space: nowrap; padding: 0.55rem 0.9rem; }
+.task-item { flex-wrap: wrap; align-items: flex-start; }
+.task-item .check { margin-top: 0.15rem; flex: none; }
+.task-item .check:active { background: var(--green); }
+.task-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.1rem; cursor: pointer; }
+.task-title { font-weight: 500; }
+.task-note { white-space: pre-wrap; }
+.who.me { color: var(--green); font-weight: 600; }
+.task-actions { padding: 0.25rem 0 0.25rem 2.2rem; }
+.group-toggle { padding: 0.4rem 0; font-weight: 600; }
+.toast {
+  position: fixed; left: 1rem; right: 1rem; bottom: calc(4.8rem + env(safe-area-inset-bottom)); z-index: 5;
+  display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
+  background: #1d2420; color: #fff; border-radius: 12px; padding: 0.6rem 0.6rem 0.6rem 1rem;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25); font-size: 0.95rem; max-width: 560px; margin: 0 auto;
+}
+.toast button.link { color: #8fd6b4; font-weight: 600; white-space: nowrap; padding: 0.4rem 0.5rem; }
