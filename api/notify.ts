@@ -1,11 +1,16 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
-import { cert, getApps, initializeApp } from 'firebase-admin/app'
-import { getAuth } from 'firebase-admin/auth'
-import { FieldValue, getFirestore } from 'firebase-admin/firestore'
-import { getMessaging } from 'firebase-admin/messaging'
+// Firebase-Admin wird erst im Handler geladen, damit Ladefehler als lesbare Meldung zurückkommen
+let getAuth: typeof import('firebase-admin/auth').getAuth
+let getFirestore: typeof import('firebase-admin/firestore').getFirestore
+let FieldValue: typeof import('firebase-admin/firestore').FieldValue
+let getMessaging: typeof import('firebase-admin/messaging').getMessaging
 
 // Zugangsdaten kommen aus der Vercel-Umgebungsvariable FIREBASE_SERVICE_ACCOUNT (JSON)
-function initAdmin() {
+async function initAdmin() {
+  const { cert, getApps, initializeApp } = await import('firebase-admin/app')
+  ;({ getAuth } = await import('firebase-admin/auth'))
+  ;({ getFirestore, FieldValue } = await import('firebase-admin/firestore'))
+  ;({ getMessaging } = await import('firebase-admin/messaging'))
   if (getApps().length) return
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT
   if (!raw) throw new Error('Umgebungsvariable FIREBASE_SERVICE_ACCOUNT fehlt (Vercel → Environment Variables, danach Redeploy)')
@@ -28,7 +33,7 @@ const count = (n: number) => (n === 1 ? '1 Artikel' : `${n} Artikel`)
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') return res.status(405).end()
   try {
-    initAdmin()
+    await initAdmin()
     const idToken = (req.headers.authorization ?? '').replace(/^Bearer /, '')
     const { uid } = await getAuth().verifyIdToken(idToken)
 
@@ -108,7 +113,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(200).json({ sent: result.successCount })
   } catch (e) {
     console.error(e)
-    const msg = e instanceof Error ? e.message : String(e)
+    const msg = `${e instanceof Error ? e.message : String(e)} (Node ${process.version})`
     return res.status(500).json({ error: msg.slice(0, 300) })
   }
 }
