@@ -5,8 +5,18 @@ import { FieldValue, getFirestore } from 'firebase-admin/firestore'
 import { getMessaging } from 'firebase-admin/messaging'
 
 // Zugangsdaten kommen aus der Vercel-Umgebungsvariable FIREBASE_SERVICE_ACCOUNT (JSON)
-if (!getApps().length) {
-  initializeApp({ credential: cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT ?? '{}')) })
+function initAdmin() {
+  if (getApps().length) return
+  const raw = process.env.FIREBASE_SERVICE_ACCOUNT
+  if (!raw) throw new Error('Umgebungsvariable FIREBASE_SERVICE_ACCOUNT fehlt (Vercel → Environment Variables, danach Redeploy)')
+  let account: Record<string, string>
+  try {
+    account = JSON.parse(raw.trim())
+  } catch {
+    throw new Error(`FIREBASE_SERVICE_ACCOUNT ist kein gültiges JSON (Länge ${raw.length}, beginnt mit "${raw.trim().slice(0, 1)}")`)
+  }
+  if (account.private_key) account.private_key = account.private_key.replace(/\\n/g, '\n')
+  initializeApp({ credential: cert(account) })
 }
 
 const list = (names: string[]) => {
@@ -18,6 +28,7 @@ const count = (n: number) => (n === 1 ? '1 Artikel' : `${n} Artikel`)
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') return res.status(405).end()
   try {
+    initAdmin()
     const idToken = (req.headers.authorization ?? '').replace(/^Bearer /, '')
     const { uid } = await getAuth().verifyIdToken(idToken)
 
