@@ -28,6 +28,8 @@ const TIME = /(\d+)\s*(std\.?|stunden?|h)\b(\s*(\d+)\s*(min\.?|minuten))?|(\d+)\
 
 function cleanLine(l: string) {
   return l
+    .replace(/(^|\s)#[\p{L}\p{N}_]+/gu, ' ') // Hashtags (Instagram)
+    .replace(/^(?:[\p{Extended_Pictographic}\u{1F3FB}-\u{1F3FF}\s]|\uFE0F|\u200D)+/u, '') // Emojis am Zeilenanfang
     .replace(/[|]/g, ' ')
     .replace(BULLET, '')
     .replace(/\s+/g, ' ')
@@ -176,7 +178,14 @@ export function parseRecipeText(text: string): RecipeDraft {
   }
 
   // Titel: erste sinnvolle Zeile im Kopf, die keine Zeit-/Portionsangabe ist
-  const titleLine = head.find((l) => l.length >= 3 && !SERVINGS.test(l) && !TIME.test(l) && !/^(rezept|recipe)$/i.test(l))
+  const titleLine = head.find(
+    (l) =>
+      l.length >= 3 &&
+      !SERVINGS.test(l) &&
+      !TIME.test(l) &&
+      !/^(rezept|recipe)$/i.test(l) &&
+      !/^(hallo|hey|hi|huhu|moin|servus|guten (morgen|abend|tag)|ihr lieben)\b/i.test(l),
+  )
   let title = titleLine ?? ''
   const headRest = head.filter((l) => l !== titleLine)
   // Umbrochener Titel ("Linsen-Curry mit" / "Kokosmilch")
