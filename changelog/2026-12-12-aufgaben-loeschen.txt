@@ -1,0 +1,1 @@
+Aufgaben lassen sich jetzt direkt über das „⋯“-Menü löschen, mit „Rückgängig“ für ein paar Sekunden.
