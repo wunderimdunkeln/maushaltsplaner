@@ -162,8 +162,8 @@ function BackupSettings() {
     <section className="card stack">
       <h2>Datensicherung</h2>
       <p className="muted small">
-        Speichert Einkaufsliste, Rezepte, Aufgaben und Ausgaben als Datei. Am besten ab und zu machen und die Datei
-        z. B. in iCloud oder Google Drive ablegen.
+        Speichert Einkaufsliste, Rezepte, Aufgaben und Ausgaben als Datei. Auf dem Handy kannst du die Datei im Teilen-Menü
+        direkt an die pCloud-App schicken.
       </p>
       <button
         disabled={busy}
@@ -183,7 +183,71 @@ function BackupSettings() {
         Sicherung herunterladen
       </button>
       {info && <p className="small">{info}</p>}
+      <PcloudBackup />
     </section>
+  )
+}
+
+// Automatische Sicherung in pCloud (Server legt jede Woche eine Datei ab)
+type PcloudState = { connected: boolean; connectedBy?: string; lastBackup?: string | null; lastError?: string | null }
+
+async function pcloudCall(action: string) {
+  const { auth } = await import('../firebase')
+  const res = await fetch('/api/pcloud', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await auth.currentUser!.getIdToken()}` },
+    body: JSON.stringify({ action }),
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(data.error ?? `Fehler ${res.status}`)
+  return data
+}
+
+function PcloudBackup() {
+  const { household } = useSession()
+  const pc = (household as { pcloud?: PcloudState } | null)?.pcloud
+  const [busy, setBusy] = useState(false)
+  const [info, setInfo] = useState('')
+  const run = async (action: string, done?: (data: Record<string, unknown>) => void) => {
+    setBusy(true)
+    setInfo('')
+    try {
+      const data = await pcloudCall(action)
+      done?.(data)
+    } catch (e) {
+      setInfo(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  if (!pc?.connected) {
+    return (
+      <>
+        <p className="muted small">Oder automatisch: einmal mit pCloud verbinden, dann landet jede Woche eine Sicherung im Ordner „Maushaltsplaner-Sicherungen“.</p>
+        <button disabled={busy} onClick={() => run('start', (d) => window.location.assign(String(d.url)))}>
+          ☁️ Mit pCloud verbinden
+        </button>
+        {info && <p className="small">{info}</p>}
+      </>
+    )
+  }
+  const last = pc.lastBackup ? new Date(pc.lastBackup).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }) : 'noch keine'
+  return (
+    <>
+      <p className="small">
+        ☁️ Mit pCloud verbunden{pc.connectedBy ? ` (von ${pc.connectedBy})` : ''}. Wöchentliche Sicherung, zuletzt: {last}.
+      </p>
+      {pc.lastError && <p className="error small">Letzter Versuch fehlgeschlagen: {pc.lastError}</p>}
+      <div className="row2">
+        <button disabled={busy} onClick={() => run('backup', (d) => setInfo(`${d.count} Einträge in pCloud gesichert.`))}>
+          Jetzt sichern
+        </button>
+        <button disabled={busy} onClick={() => confirm('Verbindung zu pCloud trennen?') && run('disconnect')}>
+          Trennen
+        </button>
+      </div>
+      {info && <p className="small">{info}</p>}
+    </>
   )
 }
 
