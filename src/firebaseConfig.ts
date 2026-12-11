@@ -10,6 +10,6 @@ export const firebaseConfig = {
 }
 
 // Öffentlicher Web-Push-Schlüssel (Firebase → Projekteinstellungen → Cloud Messaging → Web-Push-Zertifikate)
-export const vapidKey = 'HIER_EINTRAGEN'
+export const vapidKey = 'BMPQp3Lo6nOcGMP_0tVXMZIQwFcuZSLsvDExIf13vf76vrUG1VLlDWSw1IAiIBk22Y3bYLSNI7RZf-u9GGk1T7U'
 
 export const isConfigured = !firebaseConfig.apiKey.startsWith('HIER')
