@@ -181,5 +181,7 @@ button.link.small { align-self: flex-start; padding: 0; }
 
 /* Hinweis auf ein App-Update */
 .tabbar .icon { position: relative; }
-.badge-dot { position: absolute; top: -2px; right: -6px; width: 9px; height: 9px; border-radius: 50%; background: #d64545; border: 2px solid var(--card); }
+.badge-alert { position: absolute; top: -5px; right: -9px; min-width: 15px; height: 15px; border-radius: 50%; background: #d64545; color: #fff; border: 2px solid var(--card); font-size: 11px; font-weight: 700; line-height: 15px; text-align: center; box-sizing: content-box; }
 .update-card { border: 2px solid var(--green); }
+.changes { margin: 0.25rem 0 0; padding-left: 1.2rem; }
+.changes li { margin: 0.2rem 0; }

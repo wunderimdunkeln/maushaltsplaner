@@ -4,7 +4,7 @@ import { db } from '../firebase'
 import { enablePush, pushState, registerDevice, sendTest, type PushState } from '../notifications'
 import { logout, saveDisplayName, useSession } from '../session'
 import TabIcon from '../components/TabIcon'
-import { applyUpdate, checkForUpdate, useUpdateState } from '../update'
+import { applyUpdate, checkForUpdate, fetchNewChanges, useUpdateState, type ChangelogEntry } from '../update'
 import ShoppingList from '../shopping/ShoppingList'
 import { useMembers, useSyncMyName } from '../members'
 
@@ -190,13 +190,33 @@ function BackupSettings() {
 
 const buildTime = new Date(__BUILD_TIME__).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })
 
+function UpdateChanges() {
+  const [changes, setChanges] = useState<ChangelogEntry[] | null>(null)
+  useEffect(() => {
+    fetchNewChanges().then(setChanges, () => setChanges([]))
+  }, [])
+  const items = changes?.flatMap((e) => e.items) ?? []
+  if (items.length === 0) return null
+  return (
+    <div>
+      <p className="small"><strong>Neu in dieser Version:</strong></p>
+      <ul className="changes">
+        {items.map((item, i) => (
+          <li key={i}>{item}</li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 function UpdateSettings() {
   const update = useUpdateState()
   if (update === 'available' || update === 'applying')
     return (
       <section className="card stack update-card">
         <h2>Neues Update verfügbar</h2>
-        <p className="muted">Eine neue Version der App liegt bereit. Beim Aktualisieren lädt die App einmal kurz neu.</p>
+        <p className="muted">Beim Aktualisieren lädt die App einmal kurz neu.</p>
+        <UpdateChanges />
         <button className="primary" disabled={update === 'applying'} onClick={applyUpdate}>
           {update === 'applying' ? 'Wird aktualisiert …' : 'Jetzt aktualisieren'}
         </button>
@@ -207,7 +227,7 @@ function UpdateSettings() {
       <h2>App-Version</h2>
       <p className="muted small">Stand: {buildTime}</p>
       {update === 'current' && <p className="small">Die App ist aktuell.</p>}
-      <button disabled={update === 'checking'} onClick={() => checkForUpdate()}>
+      <button disabled={update === 'checking'} onClick={() => checkForUpdate(true)}>
         {update === 'checking' ? 'Suche …' : 'Nach Updates suchen'}
       </button>
     </section>
@@ -324,7 +344,7 @@ export default function Home() {
           <button key={t.id} className={t.id === tab ? 'active' : ''} onClick={() => setTab(t.id)}>
             <span className="icon">
               <TabIcon id={t.id} />
-              {t.id === 'settings' && updateAvailable && <span className="badge-dot" aria-label="Update verfügbar" />}
+              {t.id === 'settings' && updateAvailable && <span className="badge-alert" aria-label="Update verfügbar">!</span>}
             </span>
             {t.label}
           </button>

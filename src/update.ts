@@ -1,13 +1,9 @@
 import { useSyncExternalStore } from 'react'
 
-// App-Updates: Neue Versionen werden nie mitten in der Nutzung eingespielt, sondern
-// - automatisch beim Start (auch wenn das Update erst in den ersten Sekunden fertig lädt),
-// - automatisch, wenn die App nach längerer Pause wieder geöffnet wird
-//   (iPhone/Android schließen eine installierte App oft nicht, sie wird nur pausiert),
-// - oder per Knopf im Haushalt-Tab, sobald eines bereitliegt.
+// App-Updates: Die App sucht selbst nach neuen Versionen (beim Start, beim Zurückkehren
+// in den Vordergrund und regelmäßig), spielt sie aber nur über den Knopf im Haushalt-Tab ein.
 
-const START_WINDOW_MS = 15_000
-const RESUME_AFTER_MS = 5 * 60_000
+const RESUME_AFTER_MS = 60_000
 const CHECK_EVERY_MS = 30 * 60_000
 
 export type UpdateState = 'idle' | 'checking' | 'available' | 'current' | 'applying'
@@ -30,13 +26,11 @@ export function applyUpdate() {
   reg.waiting.postMessage({ type: 'SKIP_WAITING' })
 }
 
-/** Auf ein gerade ladendes Update achten; bis `autoUntil` wird es sofort übernommen */
-function watchInstalling(reg: ServiceWorkerRegistration, autoUntil = 0) {
+/** Auf ein gerade ladendes Update achten und Bescheid geben, sobald es bereitliegt */
+function watchInstalling(reg: ServiceWorkerRegistration) {
   const sw = reg.installing
   const done = () => {
-    if (!reg.waiting) return
-    if (Date.now() < autoUntil) applyUpdate()
-    else if (state !== 'applying') set('available')
+    if (reg.waiting && navigator.serviceWorker.controller && state !== 'applying') set('available')
   }
   if (!sw) return done()
   sw.addEventListener('statechange', () => {
@@ -45,43 +39,53 @@ function watchInstalling(reg: ServiceWorkerRegistration, autoUntil = 0) {
 }
 
 /** Beim Server nachsehen, ob es eine neue Version gibt */
-export async function checkForUpdate(autoUntil = 0) {
+export async function checkForUpdate(manual = false) {
   const reg = registration
   if (!reg) return
-  if (reg.waiting) return watchInstalling(reg, autoUntil)
-  const manual = autoUntil === 0 && state !== 'available'
+  if (reg.waiting) return watchInstalling(reg)
+  manual = manual && state !== 'available'
   if (manual) set('checking')
   try {
     await reg.update()
   } catch {
     // offline o. ä.
   }
-  if (reg.installing || reg.waiting) watchInstalling(reg, autoUntil)
+  if (reg.installing || reg.waiting) watchInstalling(reg)
   else if (manual) set('current')
 }
 
 export function initUpdates() {
   if (!('serviceWorker' in navigator)) return
-  const startedAt = Date.now()
   let hiddenAt = 0
   navigator.serviceWorker.getRegistration().then((reg) => {
     if (!reg) return
     registration = reg
-    watchInstalling(reg, startedAt + START_WINDOW_MS)
-    reg.addEventListener('updatefound', () => watchInstalling(reg, startedAt + START_WINDOW_MS))
+    watchInstalling(reg)
+    reg.addEventListener('updatefound', () => watchInstalling(reg))
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') {
         hiddenAt = Date.now()
         return
       }
-      // Nach längerer Pause wie ein Neustart behandeln
-      if (hiddenAt && Date.now() - hiddenAt >= RESUME_AFTER_MS) void checkForUpdate(Date.now() + START_WINDOW_MS)
+      // Nach einer Pause nachsehen, ob es inzwischen etwas Neues gibt
+      if (hiddenAt && Date.now() - hiddenAt >= RESUME_AFTER_MS) void checkForUpdate()
     })
-    // Während die App offen ist, regelmäßig nachsehen (dann nur Hinweis, kein Neuladen)
+    // Während die App offen ist, regelmäßig nachsehen
     setInterval(() => {
       if (document.visibilityState === 'visible') void checkForUpdate()
     }, CHECK_EVERY_MS)
   })
+}
+
+export type ChangelogEntry = { id: string; date: string; items: string[] }
+
+/** Änderungen der neuen Version, die die laufende Version noch nicht enthält */
+export async function fetchNewChanges(): Promise<ChangelogEntry[]> {
+  const res = await fetch('/changelog.json', { cache: 'no-store' })
+  if (!res.ok) return []
+  const all = (await res.json()) as ChangelogEntry[]
+  const known = new Set(__CHANGELOG_IDS__)
+  return all.filter((e) => !known.has(e.id))
 }
 
 export function useUpdateState() {

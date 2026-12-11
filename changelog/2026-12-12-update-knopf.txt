@@ -1,0 +1,1 @@
+Neuer Update-Knopf im Haushalt-Tab: Die App zeigt mit einem roten Ausrufezeichen an, wenn eine neue Version bereitliegt, und was sich geändert hat.
