@@ -1,4 +1,46 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <rect width="512" height="512" rx="96" fill="#2f7d5b"/>
-  <path d="M256 104 96 236h44v156h88v-96h56v96h88V236h44z" fill="#fff"/>
+  <!-- Schornstein -->
+  <rect x="330" y="96" width="40" height="80" rx="6" fill="#b9553a"/>
+  <!-- Haus -->
+  <rect x="112" y="226" width="288" height="210" rx="14" fill="#fdf3dc"/>
+  <path d="M256 78 72 236c-8 7-3 20 8 20h352c11 0 16-13 8-20z" fill="#e2704a"/>
+  <!-- Tür -->
+  <path d="M196 436V322a60 60 0 0 1 120 0v114z" fill="#4a3a32"/>
+  <!-- Maus: Ohren -->
+  <circle cx="212" cy="300" r="34" fill="#a3a8ae"/>
+  <circle cx="212" cy="300" r="20" fill="#f4a6b4"/>
+  <circle cx="300" cy="300" r="34" fill="#a3a8ae"/>
+  <circle cx="300" cy="300" r="20" fill="#f4a6b4"/>
+  <!-- Kopf -->
+  <ellipse cx="256" cy="352" rx="56" ry="50" fill="#b8bcc2"/>
+  <!-- Augen -->
+  <circle cx="236" cy="342" r="8" fill="#2b2b2b"/>
+  <circle cx="276" cy="342" r="8" fill="#2b2b2b"/>
+  <circle cx="239" cy="339" r="2.6" fill="#fff"/>
+  <circle cx="279" cy="339" r="2.6" fill="#fff"/>
+  <!-- Bäckchen -->
+  <circle cx="224" cy="364" r="7" fill="#f4a6b4" opacity="0.7"/>
+  <circle cx="288" cy="364" r="7" fill="#f4a6b4" opacity="0.7"/>
+  <!-- Nase und Mund -->
+  <circle cx="256" cy="362" r="8" fill="#e5788d"/>
+  <path d="M246 376q10 9 20 0" stroke="#2b2b2b" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+  <!-- Schnurrhaare -->
+  <g stroke="#6b6f74" stroke-width="3" stroke-linecap="round">
+    <path d="M222 366 186 358M222 373 188 378"/>
+    <path d="M290 366 326 358M290 373 324 378"/>
+  </g>
+  <!-- Winkender Arm -->
+  <path d="M300 398c18-6 30-22 38-44" stroke="#b8bcc2" stroke-width="18" fill="none" stroke-linecap="round"/>
+  <circle cx="342" cy="346" r="15" fill="#b8bcc2"/>
+  <g fill="#b8bcc2">
+    <circle cx="332" cy="330" r="6"/><circle cx="343" cy="327" r="6"/><circle cx="354" cy="331" r="6"/>
+  </g>
+  <!-- Winkbewegung -->
+  <g stroke="#e2704a" stroke-width="7" fill="none" stroke-linecap="round" opacity="0.95">
+    <path d="M372 318q14 14 6 34"/>
+    <path d="M392 306q22 22 10 54"/>
+  </g>
+  <!-- Maus-Hand am Türrahmen -->
+  <ellipse cx="206" cy="402" rx="13" ry="10" fill="#b8bcc2"/>
 </svg>
