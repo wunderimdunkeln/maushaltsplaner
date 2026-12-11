@@ -55,7 +55,7 @@ export default function Login() {
 
   return (
     <main className="center">
-      <img src="/pwa-192.png" alt="" width={80} height={80} />
+      <img src="/icon-192-v3.png" alt="" width={80} height={80} />
       <h1>Maushaltsplaner</h1>
       <form className="card stack" onSubmit={submit}>
         {mode === 'register' && (
