@@ -1,6 +1,5 @@
 import { arrayUnion, doc, setDoc } from 'firebase/firestore'
 import { onIdTokenChanged } from 'firebase/auth'
-import { getMessaging, getToken, isSupported } from 'firebase/messaging'
 import { app, auth, db } from './firebase'
 import { vapidKey } from './firebaseConfig'
 
@@ -13,7 +12,9 @@ const isStandalone =
 
 export async function pushState(): Promise<PushState> {
   if (isIOS && !isStandalone) return 'not-installed'
-  if (!('Notification' in window) || !(await isSupported())) return 'unsupported'
+  if (!('Notification' in window)) return 'unsupported'
+  const { isSupported } = await import('firebase/messaging')
+  if (!(await isSupported())) return 'unsupported'
   if (Notification.permission === 'denied') return 'denied'
   return Notification.permission === 'granted' ? 'on' : 'off'
 }
@@ -30,6 +31,7 @@ export async function enablePush(uid: string) {
 export async function registerDevice(uid: string) {
   if (vapidKey.startsWith('HIER')) return
   const registration = await navigator.serviceWorker.ready
+  const { getMessaging, getToken } = await import('firebase/messaging')
   const token = await getToken(getMessaging(app), { vapidKey, serviceWorkerRegistration: registration })
   if (token) await setDoc(doc(db, 'users', uid), { fcmTokens: arrayUnion(token) }, { merge: true })
 }

@@ -1,4 +1,5 @@
 import {
+  browserPopupRedirectResolver,
   createUserWithEmailAndPassword,
   GoogleAuthProvider,
   signInWithEmailAndPassword,
@@ -47,7 +48,7 @@ export default function Login() {
   async function google() {
     setError('')
     try {
-      await signInWithPopup(auth, new GoogleAuthProvider())
+      await signInWithPopup(auth, new GoogleAuthProvider(), browserPopupRedirectResolver)
     } catch (err) {
       setError(toText(err))
     }

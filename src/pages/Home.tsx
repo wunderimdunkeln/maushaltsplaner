@@ -1,13 +1,16 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { enablePush, pushState, registerDevice, sendTest, type PushState } from '../notifications'
 import { logout, saveDisplayName, useSession } from '../session'
 import TabIcon from '../components/TabIcon'
-import Costs from '../costs/Costs'
 import ShoppingList from '../shopping/ShoppingList'
-import Recipes from '../recipes/Recipes'
-import Tasks from '../tasks/Tasks'
 import { useMembers, useSyncMyName } from '../members'
-import { extractUrl } from '../recipes/api'
+
+const extractUrl = (text: string) => text.match(/https?:\/\/[^\s"'<>]+/)?.[0] ?? ''
+
+// Rezepte, Aufgaben und Kosten werden erst geladen, wenn man den Tab öffnet
+const Recipes = lazy(() => import('../recipes/Recipes'))
+const Tasks = lazy(() => import('../tasks/Tasks'))
+const Costs = lazy(() => import('../costs/Costs'))
 
 const tabs = [
   { id: 'shopping', label: 'Einkauf', icon: '🛒' },
@@ -166,8 +169,10 @@ export default function Home() {
   const [sharedText, setSharedText] = useState(readSharedText)
   const [tab, setTabState] = useState<TabId>(sharedUrl || sharedText ? 'recipes' : readTabFromHash())
   // Aktuellen Tab in der Adresse merken (#rezepte usw.), damit Neuladen auf derselben Seite landet
+  const [visited, setVisited] = useState(() => new Set<TabId>([tab]))
   const setTab = (t: TabId) => {
     setTabState(t)
+    setVisited((v) => (v.has(t) ? v : new Set(v).add(t)))
     window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#${TAB_HASH[t]}`)
   }
   const { user } = useSession()
@@ -179,13 +184,12 @@ export default function Home() {
       if (s === 'on') registerDevice(user.uid).catch(() => {})
     })
   }, [user])
-  const current = tabs.find((t) => t.id === tab)!
-  return (
-    <div className="app">
-      <header className="topbar">{current.label}</header>
-      <main className="content">
-        {tab === 'shopping' && <ShoppingList />}
-        {tab === 'recipes' && (
+  const renderTab = (id: TabId) => {
+    switch (id) {
+      case 'shopping':
+        return <ShoppingList />
+      case 'recipes':
+        return (
           <Recipes
             sharedUrl={sharedUrl}
             sharedText={sharedText}
@@ -195,10 +199,30 @@ export default function Home() {
               window.history.replaceState(null, '', '/#rezepte')
             }}
           />
+        )
+      case 'tasks':
+        return <Tasks />
+      case 'costs':
+        return <Costs />
+      case 'settings':
+        return <Settings />
+    }
+  }
+  const current = tabs.find((t) => t.id === tab)!
+  return (
+    <div className="app">
+      <header className="topbar">{current.label}</header>
+      <main className="content">
+        {/* Einmal geöffnete Tabs bleiben im Hintergrund bestehen: Zurückwechseln geht sofort,
+            ohne Daten neu zu laden. Nie geöffnete Tabs werden gar nicht erst geladen. */}
+        {tabs.map(
+          (t) =>
+            visited.has(t.id) && (
+              <div key={t.id} hidden={t.id !== tab}>
+                <Suspense fallback={<p className="muted placeholder">Lädt …</p>}>{renderTab(t.id)}</Suspense>
+              </div>
+            ),
         )}
-        {tab === 'tasks' && <Tasks />}
-        {tab === 'costs' && <Costs />}
-        {tab === 'settings' && <Settings />}
       </main>
       <nav className="tabbar">
         {tabs.map((t) => (

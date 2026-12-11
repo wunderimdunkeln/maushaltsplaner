@@ -1,7 +1,6 @@
 import { initializeApp } from 'firebase/app'
 import {
   browserLocalPersistence,
-  browserPopupRedirectResolver,
   indexedDBLocalPersistence,
   initializeAuth,
 } from 'firebase/auth'
@@ -14,9 +13,9 @@ import { firebaseConfig } from './firebaseConfig'
 
 export const app = initializeApp(firebaseConfig)
 // Anmeldung dauerhaft auf dem Gerät speichern (IndexedDB, notfalls localStorage)
+// (Der Google-Popup-Code wird erst auf der Anmeldeseite geladen, das spart Startzeit.)
 export const auth = initializeAuth(app, {
   persistence: [indexedDBLocalPersistence, browserLocalPersistence],
-  popupRedirectResolver: browserPopupRedirectResolver,
 })
 
 // Browser bitten, die gespeicherten Daten (Login, Offline-Cache) nicht automatisch zu löschen
