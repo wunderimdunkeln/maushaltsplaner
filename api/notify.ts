@@ -1,6 +1,5 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 // Firebase-Admin wird erst im Handler geladen, damit Ladefehler als lesbare Meldung zurückkommen
-let getAuth: typeof import('firebase-admin/auth').getAuth
 let getFirestore: typeof import('firebase-admin/firestore').getFirestore
 let FieldValue: typeof import('firebase-admin/firestore').FieldValue
 let getMessaging: typeof import('firebase-admin/messaging').getMessaging
@@ -8,7 +7,6 @@ let getMessaging: typeof import('firebase-admin/messaging').getMessaging
 // Zugangsdaten kommen aus der Vercel-Umgebungsvariable FIREBASE_SERVICE_ACCOUNT (JSON)
 async function initAdmin() {
   const { cert, getApps, initializeApp } = await import('firebase-admin/app')
-  ;({ getAuth } = await import('firebase-admin/auth'))
   ;({ getFirestore, FieldValue } = await import('firebase-admin/firestore'))
   ;({ getMessaging } = await import('firebase-admin/messaging'))
   if (getApps().length) return
@@ -24,6 +22,22 @@ async function initAdmin() {
   initializeApp({ credential: cert(account) })
 }
 
+// Anmelde-Token über die Firebase-Auth-REST-API prüfen (vermeidet firebase-admin/auth,
+// das auf Vercel wegen eines ESM-Problems in jwks-rsa/jose nicht lädt)
+const WEB_API_KEY = 'AIzaSyB51sF81vJjR4EPQJjcXCFEtYJUdqxNSII'
+async function verifyUser(idToken: string): Promise<string> {
+  if (!idToken) throw new Error('Nicht angemeldet')
+  const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${WEB_API_KEY}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ idToken }),
+  })
+  const data = (await r.json()) as { users?: { localId: string }[] }
+  const uid = data.users?.[0]?.localId
+  if (!r.ok || !uid) throw new Error('Anmeldung ungültig')
+  return uid
+}
+
 const list = (names: string[]) => {
   const shown = names.slice(0, 6).join(', ')
   return names.length > 6 ? `${shown} und ${names.length - 6} weitere` : shown
@@ -35,7 +49,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   try {
     await initAdmin()
     const idToken = (req.headers.authorization ?? '').replace(/^Bearer /, '')
-    const { uid } = await getAuth().verifyIdToken(idToken)
+    const uid = await verifyUser(idToken)
 
     const { householdId, added = [], checked = [], test = false } = req.body as {
       householdId: string
