@@ -4,7 +4,9 @@ import { cleanupOutdatedCaches, precacheAndRoute } from 'workbox-precaching'
 
 declare let self: ServiceWorkerGlobalScope
 
-self.skipWaiting()
+// Kein skipWaiting(): Eine neue Version übernimmt erst, wenn die App komplett geschlossen war.
+// Sonst würde ein Update mitten in der Nutzung die alten Programmteile löschen, und Tabs,
+// die erst später geladen werden (Rezepte, Kosten …), könnten nicht mehr nachgeladen werden.
 clientsClaim()
 cleanupOutdatedCaches()
 precacheAndRoute(self.__WB_MANIFEST)
@@ -38,4 +40,9 @@ self.addEventListener('notificationclick', (event) => {
       return self.clients.openWindow(url)
     }),
   )
+})
+
+// Die App bittet beim Start darum, eine wartende neue Version sofort zu übernehmen
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'SKIP_WAITING') self.skipWaiting()
 })
