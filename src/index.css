@@ -185,3 +185,4 @@ button.link.small { align-self: flex-start; padding: 0; }
 .update-card { border: 2px solid var(--green); }
 .changes { margin: 0.25rem 0 0; padding-left: 1.2rem; }
 .changes li { margin: 0.2rem 0; }
+.badge-count { position: absolute; top: -5px; right: -12px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 999px; background: #d64545; color: #fff; border: 2px solid var(--card); font-size: 10px; font-weight: 700; line-height: 15px; text-align: center; box-sizing: content-box; }
