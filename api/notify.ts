@@ -1,26 +1,15 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
+import { initAdmin } from './_lib/admin.js'
 import { verifyUser } from './_lib/auth.js'
 // Firebase-Admin wird erst im Handler geladen, damit Ladefehler als lesbare Meldung zurückkommen
 let getFirestore: typeof import('firebase-admin/firestore').getFirestore
 let FieldValue: typeof import('firebase-admin/firestore').FieldValue
 let getMessaging: typeof import('firebase-admin/messaging').getMessaging
 
-// Zugangsdaten kommen aus der Vercel-Umgebungsvariable FIREBASE_SERVICE_ACCOUNT (JSON)
-async function initAdmin() {
-  const { cert, getApps, initializeApp } = await import('firebase-admin/app')
+async function loadAdmin() {
+  await initAdmin()
   ;({ getFirestore, FieldValue } = await import('firebase-admin/firestore'))
   ;({ getMessaging } = await import('firebase-admin/messaging'))
-  if (getApps().length) return
-  const raw = process.env.FIREBASE_SERVICE_ACCOUNT
-  if (!raw) throw new Error('Umgebungsvariable FIREBASE_SERVICE_ACCOUNT fehlt (Vercel → Environment Variables, danach Redeploy)')
-  let account: Record<string, string>
-  try {
-    account = JSON.parse(raw.trim())
-  } catch {
-    throw new Error(`FIREBASE_SERVICE_ACCOUNT ist kein gültiges JSON (Länge ${raw.length}, beginnt mit "${raw.trim().slice(0, 1)}")`)
-  }
-  if (account.private_key) account.private_key = account.private_key.replace(/\\n/g, '\n')
-  initializeApp({ credential: cert(account) })
 }
 
 // Nur den Vornamen zeigen; bei einer E-Mail-Adresse den Teil vor dem @ (bis zum ersten Punkt)
@@ -38,7 +27,7 @@ const count = (n: number) => (n === 1 ? '1 Artikel' : `${n} Artikel`)
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') return res.status(405).end()
   try {
-    await initAdmin()
+    await loadAdmin()
     const uid = await verifyUser(req.headers.authorization)
 
     const { householdId, added = [], checked = [], test = false } = req.body as {

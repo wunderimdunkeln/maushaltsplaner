@@ -1,4 +1,5 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
+import { initAdmin } from './_lib/admin.js'
 import { verifyUser } from './_lib/auth.js'
 
 // Schreibt die Namen aller Haushaltsmitglieder aus ihren Profilen (users/{uid}.displayName)
@@ -7,15 +8,8 @@ import { verifyUser } from './_lib/auth.js'
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') return res.status(405).end()
   try {
-    const { cert, getApps, initializeApp } = await import('firebase-admin/app')
+    await initAdmin()
     const { getFirestore } = await import('firebase-admin/firestore')
-    if (!getApps().length) {
-      const raw = process.env.FIREBASE_SERVICE_ACCOUNT
-      if (!raw) throw new Error('Umgebungsvariable FIREBASE_SERVICE_ACCOUNT fehlt')
-      const account = JSON.parse(raw.trim()) as Record<string, string>
-      if (account.private_key) account.private_key = account.private_key.replace(/\\n/g, '\n')
-      initializeApp({ credential: cert(account) })
-    }
     const uid = await verifyUser(req.headers.authorization)
     const { householdId } = (req.body ?? {}) as { householdId?: string }
     if (!householdId) return res.status(400).end()
