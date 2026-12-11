@@ -139,9 +139,17 @@ function readSharedUrl() {
   return extractUrl([p.get('url'), p.get('text'), p.get('title')].filter(Boolean).join(' '))
 }
 
+// Geteilter Rezepttext ohne Link (z. B. aus einer anderen Rezept-App)
+function readSharedText() {
+  const p = new URLSearchParams(window.location.search)
+  const text = [p.get('title'), p.get('text')].filter(Boolean).join('\n').trim()
+  return !readSharedUrl() && text.length > 30 ? text : ''
+}
+
 export default function Home() {
   const [sharedUrl, setSharedUrl] = useState(readSharedUrl)
-  const [tab, setTab] = useState<TabId>(sharedUrl ? 'recipes' : 'shopping')
+  const [sharedText, setSharedText] = useState(readSharedText)
+  const [tab, setTab] = useState<TabId>(sharedUrl || sharedText ? 'recipes' : 'shopping')
   const { user } = useSession()
   // Geräte-Token aktuell halten, wenn Benachrichtigungen schon erlaubt sind
   useEffect(() => {
@@ -159,8 +167,10 @@ export default function Home() {
         {tab === 'recipes' && (
           <Recipes
             sharedUrl={sharedUrl}
+            sharedText={sharedText}
             onSharedHandled={() => {
               setSharedUrl('')
+              setSharedText('')
               window.history.replaceState(null, '', '/')
             }}
           />

@@ -16,6 +16,13 @@ Läuft als installierbare Web-App (PWA) auf iPhone und Android, Daten liegen in 
 - `households/{id}/...`: alle Haushaltsdaten (Einkaufsliste, Rezepte, ...), nur für Mitglieder
 - `invites/{code}`: verweist auf den Haushalt, damit der Partner per Code beitreten kann
 
+## Rezepte hinzufügen
+- **Link:** Webseite wird auf dem Server gelesen (`api/import-recipe.ts`, schema.org/Recipe).
+- **Screenshot/Foto:** Texterkennung mit Tesseract.js direkt im Browser (`src/recipes/ocr.ts`, kostenlos, Sprachdaten werden beim ersten Mal geladen), danach Aufteilung in Titel, Zutaten und Schritte (`src/recipes/textParser.ts`).
+- **Andere Rezept-Apps:** Export-Dateien von Paprika, Mela, Crouton, Recipe Keeper sowie schema.org-JSON/HTML (`src/recipes/appImport.ts`).
+- **Text:** eingefügter oder per „Teilen“ geschickter Text.
+- Fotos werden verkleinert und direkt im Rezept gespeichert (kein Bild-Speicher nötig).
+
 ## Entwickeln
 ```bash
 npm install

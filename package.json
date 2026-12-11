@@ -10,10 +10,12 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "fflate": "^0.8.4",
     "firebase": "^13.5.0",
     "firebase-admin": "^14.6.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
