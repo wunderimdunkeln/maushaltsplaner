@@ -22,11 +22,16 @@ import {
   parseAmount,
   settleUp,
   today,
+  GENERAL_GROUP,
+  groupIdOf,
   type Expense,
+  type ExpenseGroup,
   type Transfer,
 } from './money'
+import GroupForm from './GroupForm'
+import GroupsOverview from './GroupsOverview'
 
-type View = { type: 'list' } | { type: 'new' } | { type: 'edit'; expense: Expense } | { type: 'settle'; transfer: Transfer }
+type View = { type: 'list' } | { type: 'group-edit' } | { type: 'new' } | { type: 'edit'; expense: Expense } | { type: 'settle'; transfer: Transfer }
 
 const monthLabel = (date: string) =>
   new Date(`${date.slice(0, 7)}-01T12:00:00`).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })
@@ -40,7 +45,9 @@ export default function Costs() {
   const members = household!.members
   const storedNames = (household as { memberNames?: Record<string, string> }).memberNames
   const memberNames = useMemo(() => storedNames ?? {}, [storedNames])
-  const [expenses, setExpenses] = useState<Expense[]>([])
+  const [allExpenses, setExpenses] = useState<Expense[]>([])
+  const [storedGroups, setGroups] = useState<ExpenseGroup[]>([])
+  const [selected, setSelected] = useState<string | null>(null)
   const [view, setView] = useState<View>({ type: 'list' })
 
   // Eigenen Namen im Haushalt hinterlegen, damit der Partner ihn sieht
@@ -76,6 +83,20 @@ export default function Costs() {
     [hid],
   )
 
+  useEffect(
+    () =>
+      onSnapshot(query(collection(db, 'households', hid, 'expenseGroups'), orderBy('createdAt')), (snap) =>
+        setGroups(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as ExpenseGroup)),
+      ),
+    [hid],
+  )
+  const groups = useMemo(() => [GENERAL_GROUP, ...storedGroups], [storedGroups])
+  const group = groups.find((g) => g.id === selected)
+  const expenses = useMemo(
+    () => (group ? allExpenses.filter((e) => groupIdOf(e) === group.id) : []),
+    [allExpenses, group],
+  )
+
   const net = useMemo(() => balances(expenses, members), [expenses, members])
   const transfers = useMemo(() => settleUp(net), [net])
 
@@ -95,7 +116,7 @@ export default function Costs() {
 
   async function saveExpense(draft: ExpenseDraft, id?: string) {
     if (id) await updateDoc(doc(col, id), { ...draft, updatedAt: serverTimestamp() })
-    else await addDoc(col, { ...draft, createdAt: serverTimestamp() })
+    else await addDoc(col, { ...draft, groupId: group?.id ?? GENERAL_GROUP.id, createdAt: serverTimestamp() })
     setView({ type: 'list' })
   }
 
@@ -110,6 +131,50 @@ export default function Costs() {
         Die Kostenteilung funktioniert, sobald dein Partner dem Haushalt beigetreten ist. Den Einladungscode findest
         du unter „Haushalt“.
       </p>
+    )
+  }
+
+  if (!group) {
+    return (
+      <GroupsOverview
+        groups={groups}
+        expenses={allExpenses}
+        members={members}
+        me={me}
+        nameOf={nameOf}
+        onOpen={(id) => {
+          setSelected(id)
+          setView({ type: 'list' })
+        }}
+        onCreate={async (name, icon) => {
+          const ref = await addDoc(collection(db, 'households', hid, 'expenseGroups'), {
+            name,
+            icon,
+            createdAt: serverTimestamp(),
+          })
+          setSelected(ref.id)
+          setView({ type: 'list' })
+        }}
+      />
+    )
+  }
+
+  if (view.type === 'group-edit') {
+    return (
+      <GroupForm
+        initial={group}
+        canDelete={group.id !== GENERAL_GROUP.id && expenses.length === 0}
+        onCancel={() => setView({ type: 'list' })}
+        onSave={async (name, icon) => {
+          if (group.id !== GENERAL_GROUP.id)
+            await updateDoc(doc(db, 'households', hid, 'expenseGroups', group.id), { name, icon })
+          setView({ type: 'list' })
+        }}
+        onDelete={async () => {
+          await deleteDoc(doc(db, 'households', hid, 'expenseGroups', group.id))
+          setSelected(null)
+        }}
+      />
     )
   }
 
@@ -154,6 +219,19 @@ export default function Costs() {
 
   return (
     <div className="stack">
+      <div className="group-nav">
+        <button className="link" onClick={() => setSelected(null)}>
+          ‹ Alle Gruppen
+        </button>
+        <h2 className="group-nav-title">
+          {group.icon} {group.name}
+        </h2>
+        {group.id !== GENERAL_GROUP.id && (
+          <button className="icon-btn" aria-label="Gruppe bearbeiten" onClick={() => setView({ type: 'group-edit' })}>
+            ⋯
+          </button>
+        )}
+      </div>
       <section className="card stack balance-card">
         {transfers.length === 0 ? (
           <p className="balance-text">Alles ausgeglichen 🎉</p>
@@ -185,7 +263,7 @@ export default function Costs() {
         + Ausgabe hinzufügen
       </button>
 
-      {expenses.length === 0 && <p className="muted placeholder">Noch keine Ausgaben eingetragen.</p>}
+      {expenses.length === 0 && <p className="muted placeholder">Noch keine Ausgaben in dieser Gruppe.</p>}
 
       {months.map((g) => (
         <section key={g.month}>

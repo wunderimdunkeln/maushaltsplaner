@@ -1,0 +1,93 @@
+import { useMemo, useState } from 'react'
+import GroupForm from './GroupForm'
+import { balances, formatEuro, groupIdOf, settleUp, type Expense, type ExpenseGroup } from './money'
+
+type Props = {
+  groups: ExpenseGroup[]
+  expenses: Expense[]
+  members: string[]
+  me: string
+  nameOf: (uid: string) => string
+  onOpen: (id: string) => void
+  onCreate: (name: string, icon: string) => Promise<void>
+}
+
+export default function GroupsOverview({ groups, expenses, members, me, nameOf, onOpen, onCreate }: Props) {
+  const [creating, setCreating] = useState(false)
+
+  const total = useMemo(() => settleUp(balances(expenses, members)), [expenses, members])
+  const perGroup = useMemo(
+    () =>
+      groups.map((g) => {
+        const items = expenses.filter((e) => groupIdOf(e) === g.id)
+        const net = balances(items, members)
+        const spent = items.filter((e) => e.kind === 'expense').reduce((a, e) => a + e.amount, 0)
+        return { group: g, count: items.filter((e) => e.kind === 'expense').length, mine: net[me] ?? 0, spent }
+      }),
+    [groups, expenses, members, me],
+  )
+
+  if (creating) return <GroupForm onSave={onCreate} onCancel={() => setCreating(false)} />
+
+  return (
+    <div className="stack">
+      <section className="card stack balance-card">
+        <p className="muted small">Über alle Gruppen</p>
+        {total.length === 0 ? (
+          <p className="balance-text">Alles ausgeglichen 🎉</p>
+        ) : (
+          total.map((t) => (
+            <p key={`${t.from}-${t.to}`} className="balance-text">
+              {t.from === me ? (
+                <>
+                  Du schuldest {nameOf(t.to)} <strong className="owe">{formatEuro(t.amount)}</strong>
+                </>
+              ) : t.to === me ? (
+                <>
+                  {nameOf(t.from)} schuldet dir <strong className="get">{formatEuro(t.amount)}</strong>
+                </>
+              ) : (
+                <>
+                  {nameOf(t.from)} schuldet {nameOf(t.to)} <strong>{formatEuro(t.amount)}</strong>
+                </>
+              )}
+            </p>
+          ))
+        )}
+      </section>
+
+      <ul className="list card">
+        {perGroup.map(({ group, count, mine, spent }) => (
+          <li key={group.id} className="item expense" onClick={() => onOpen(group.id)}>
+            <span className="exp-icon">{group.icon}</span>
+            <span className="exp-main">
+              <span>{group.name}</span>
+              <span className="muted small">
+                {count === 0 ? 'Noch keine Ausgaben' : `${count} ${count === 1 ? 'Ausgabe' : 'Ausgaben'} · ${formatEuro(spent)}`}
+              </span>
+            </span>
+            <span className={`exp-delta small ${mine > 0 ? 'get' : mine < 0 ? 'owe' : 'muted'}`}>
+              {mine > 0 ? (
+                <>
+                  du bekommst
+                  <br />
+                  {formatEuro(mine)}
+                </>
+              ) : mine < 0 ? (
+                <>
+                  du schuldest
+                  <br />
+                  {formatEuro(-mine)}
+                </>
+              ) : (
+                'ausgeglichen'
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
+
+      <button onClick={() => setCreating(true)}>+ Neue Gruppe</button>
+    </div>
+  )
+}

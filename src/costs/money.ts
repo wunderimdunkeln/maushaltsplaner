@@ -14,7 +14,14 @@ export type Expense = {
   splitMode?: SplitMode
   date: string // JJJJ-MM-TT
   createdBy?: string
+  /** Ausgabengruppe; fehlt bei älteren Einträgen = Gruppe "Allgemein" */
+  groupId?: string
 }
+
+export type ExpenseGroup = { id: string; name: string; icon: string }
+export const GENERAL_GROUP: ExpenseGroup = { id: 'general', name: 'Allgemein', icon: '🏠' }
+export const groupIdOf = (e: Expense) => e.groupId ?? GENERAL_GROUP.id
+export const GROUP_ICONS = ['🏠', '✈️', '🎉', '🚗', '🍽️', '🎁', '🐾', '👶', '🏋️', '🎄', '💼', '📦']
 
 export type SplitMode = 'equal' | 'percent' | 'exact'
 
