@@ -103,3 +103,21 @@ button.link { border: none; background: none; color: var(--green); }
 }
 .tabbar .icon { font-size: 1.3rem; }
 .tabbar button.active { color: var(--green); font-weight: 600; }
+.small { font-size: 0.85rem; }
+.add-row { display: flex; gap: 0.5rem; position: sticky; top: calc(env(safe-area-inset-top) + 3.2rem); z-index: 1; }
+.add-row button { font-size: 1.4rem; padding: 0 1.1rem; }
+.chips { display: flex; flex-wrap: wrap; gap: 0.4rem; width: 100%; }
+.chip { padding: 0.4rem 0.7rem; border-radius: 999px; font-size: 0.85rem; }
+.chip.active { border-color: var(--green); color: var(--green); font-weight: 600; }
+.chip.danger { color: #c0392b; }
+.group-title { font-size: 0.85rem; color: var(--muted); margin: 0.5rem 0 0.35rem; font-weight: 600; }
+.group-head { display: flex; justify-content: space-between; align-items: center; }
+.list { list-style: none; margin: 0; padding: 0; max-width: none; }
+.item { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; padding: 0.55rem 0.75rem; border-bottom: 1px solid var(--border); }
+.item:last-child { border-bottom: none; }
+.item .name { flex: 1; cursor: pointer; padding: 0.25rem 0; }
+.item.checked .name { text-decoration: line-through; color: var(--muted); }
+.check { width: 1.6rem; height: 1.6rem; padding: 0; border-radius: 50%; border: 2px solid var(--green); background: none; color: #fff; font-size: 0.9rem; line-height: 1; }
+.item.checked .check { background: var(--green); }
+.icon-btn { border: none; background: none; color: var(--muted); padding: 0.25rem 0.5rem; }
+.item .chips { padding: 0.25rem 0 0.25rem 2.2rem; }

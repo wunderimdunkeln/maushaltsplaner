@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { logout, useSession } from '../session'
+import ShoppingList from '../shopping/ShoppingList'
 
 const tabs = [
   { id: 'shopping', label: 'Einkauf', icon: '🛒' },
@@ -44,7 +45,7 @@ export default function Home() {
     <div className="app">
       <header className="topbar">{current.label}</header>
       <main className="content">
-        {tab === 'shopping' && <Placeholder text="Die Einkaufsliste kommt in Schritt 2." />}
+        {tab === 'shopping' && <ShoppingList />}
         {tab === 'recipes' && <Placeholder text="Rezepte kommen in Schritt 3." />}
         {tab === 'tasks' && <Placeholder text="Aufgaben folgen später." />}
         {tab === 'costs' && <Placeholder text="Die Kostenteilung folgt später." />}
