@@ -159,7 +159,7 @@ export default function Recipes({ sharedUrl, sharedText, onSharedHandled }: Prop
         {back}
         <section className="card stack">
           <h2>Aus Link importieren</h2>
-          <p className="muted small">Link zu einem Rezept einfügen, z. B. von Chefkoch, Lecker oder einem Foodblog.</p>
+          <p className="muted small">Link zu einem Rezept einfügen, z. B. von Chefkoch, einem Foodblog oder einem Instagram-Post.</p>
           <form
             className="add-row inline"
             onSubmit={(e) => {

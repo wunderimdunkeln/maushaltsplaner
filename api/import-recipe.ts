@@ -1,5 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { verifyUser } from './_lib/auth.js'
+import { fetchInstagram, instagramCode } from './_lib/instagram.js'
 import { parseRecipe } from './_lib/recipe-parser.js'
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -14,6 +15,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(400).json({ error: 'Das ist kein gültiger Link.' })
     }
     if (!/^https?:$/.test(parsed.protocol)) return res.status(400).json({ error: 'Nur http/https-Links.' })
+
+    // Instagram: Bildunterschrift liefern, die App macht daraus ein Rezept
+    const igCode = instagramCode(parsed)
+    if (igCode) {
+      try {
+        const post = await fetchInstagram(igCode)
+        return res.status(200).json({ ...post, sourceUrl: `https://www.instagram.com/p/${igCode}/` })
+      } catch (e) {
+        console.error(e)
+        return res.status(502).json({
+          error:
+            'Instagram hat den Post nicht herausgegeben. Kopiere die Bildunterschrift (… → „Kopieren“ bzw. lange drücken) und füge sie unten bei „Text einfügen“ ein, oder mach einen Screenshot.',
+          instagram: true,
+        })
+      }
+    }
 
     const page = await fetch(parsed, {
       redirect: 'follow',

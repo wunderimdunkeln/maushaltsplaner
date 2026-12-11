@@ -1,5 +1,7 @@
 import { addDoc, collection, deleteDoc, doc, serverTimestamp, updateDoc } from 'firebase/firestore'
 import { auth, db } from '../firebase'
+import { shrinkBase64 } from './images'
+import { parseRecipeText } from './textParser'
 import { emptyDraft, type RecipeDraft } from './types'
 
 const col = (hid: string) => collection(db, 'households', hid, 'recipes')
@@ -14,6 +16,23 @@ export async function importFromUrl(url: string): Promise<RecipeDraft> {
   })
   const data = await res.json().catch(() => ({ error: `Fehler ${res.status}` }))
   if (!res.ok) throw new Error(data.error ?? `Fehler ${res.status}`)
+  // Instagram: Der Server liefert die Bildunterschrift, daraus wird hier ein Rezept
+  if (typeof data.caption === 'string') {
+    const caption = data.caption
+      .split('\n')
+      .filter((l: string) => !/link in (meiner |der )?bio|klicke? auf den link|vollständige rezept/i.test(l))
+      .join('\n')
+    const draft = parseRecipeText(caption)
+    // "Joghurtkuchen Rezept in 2 Minuten …" → "Joghurtkuchen"
+    const title = draft.title.replace(/\s+(rezept|recipe)\b.*$/i, '').trim() || draft.title
+    return {
+      ...draft,
+      title: title || (data.author ? `Rezept von ${data.author}` : 'Rezept von Instagram'),
+      notes: [draft.notes, data.author ? `Von @${data.author} auf Instagram` : ''].filter(Boolean).join('\n'),
+      sourceUrl: data.sourceUrl ?? url,
+      imageUrl: await shrinkBase64(data.imageBase64),
+    }
+  }
   return { ...emptyDraft(), ...data }
 }
 
