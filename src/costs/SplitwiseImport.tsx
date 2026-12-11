@@ -10,11 +10,16 @@ type Props = {
   members: string[]
   nameOf: (uid: string) => string
   groups: ExpenseGroup[]
+  /** Bereits vorhandene Einträge, um Doppelte zu erkennen */
+  existing: Expense[]
   onDone: (groupId: string) => void
   onCancel: () => void
 }
 
 const NEW = '__new__'
+
+const dupKey = (e: Pick<Expense, 'date' | 'amount' | 'title' | 'paidBy' | 'kind'>) =>
+  [e.date, e.amount, e.paidBy, e.kind === 'settlement' ? '' : e.title.trim().toLowerCase().replace(/\s+/g, ' ')].join('|')
 
 /** Bestmögliche Zuordnung Splitwise-Name -> Mitglied: gleicher Vorname, sonst der Reihe nach */
 function guessMapping(people: string[], members: string[], nameOf: (uid: string) => string): string[] {
@@ -40,7 +45,7 @@ function guessMapping(people: string[], members: string[], nameOf: (uid: string)
   return result
 }
 
-export default function SplitwiseImport({ hid, me, members, nameOf, groups, onDone, onCancel }: Props) {
+export default function SplitwiseImport({ hid, me, members, nameOf, groups, existing, onDone, onCancel }: Props) {
   const [file, setFile] = useState<SplitwiseFile | null>(null)
   const [error, setError] = useState('')
   const [mapping, setMapping] = useState<string[]>([])
@@ -86,6 +91,22 @@ export default function SplitwiseImport({ hid, me, members, nameOf, groups, onDo
     }))
   }, [file, mapping, mappingOk, me])
 
+  // Doppelte erkennen: gleiches Datum, Betrag, Titel und Zahler wie ein vorhandener Eintrag (egal in welcher Gruppe)
+  const { fresh, duplicates } = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const e of existing) counts.set(dupKey(e), (counts.get(dupKey(e)) ?? 0) + 1)
+    const fresh: typeof expenses = []
+    let duplicates = 0
+    for (const e of expenses) {
+      const n = counts.get(dupKey(e)) ?? 0
+      if (n > 0) {
+        counts.set(dupKey(e), n - 1)
+        duplicates++
+      } else fresh.push(e)
+    }
+    return { fresh, duplicates }
+  }, [expenses, existing])
+
   const preview = useMemo(() => {
     const net = balances(expenses as Expense[], members)
     const matchesFile =
@@ -94,7 +115,7 @@ export default function SplitwiseImport({ hid, me, members, nameOf, groups, onDo
   }, [expenses, members, file, mapping])
 
   const otherCurrencies = file ? [...new Set(file.rows.map((r) => r.currency))].filter((c) => c !== 'EUR') : []
-  const payments = expenses.filter((e) => e.kind === 'settlement').length
+  const payments = fresh.filter((e) => e.kind === 'settlement').length
 
   async function runImport() {
     if (!file || !mappingOk) return
@@ -110,9 +131,9 @@ export default function SplitwiseImport({ hid, me, members, nameOf, groups, onDo
       }
       const col = collection(db, 'households', hid, 'expenses')
       // Firestore erlaubt höchstens 500 Schreibvorgänge pro Paket
-      for (let i = 0; i < expenses.length; i += 400) {
+      for (let i = 0; i < fresh.length; i += 400) {
         const b = writeBatch(db)
-        for (const e of expenses.slice(i, i + 400))
+        for (const e of fresh.slice(i, i + 400))
           b.set(doc(col), { ...e, groupId, importedFrom: 'splitwise', createdAt: serverTimestamp() })
         await b.commit()
       }
@@ -171,7 +192,7 @@ export default function SplitwiseImport({ hid, me, members, nameOf, groups, onDo
           {mappingOk && (
             <section className="import-summary stack">
               <p>
-                <strong>{expenses.length - payments}</strong> Ausgaben
+                <strong>{fresh.length - payments}</strong> neue Ausgaben
                 {payments > 0 && (
                   <>
                     {' '}
@@ -181,8 +202,15 @@ export default function SplitwiseImport({ hid, me, members, nameOf, groups, onDo
                 vom {new Date(`${file.rows[0].date}T12:00:00`).toLocaleDateString('de-DE')} bis{' '}
                 {new Date(`${file.rows[file.rows.length - 1].date}T12:00:00`).toLocaleDateString('de-DE')}
               </p>
+              {fresh.length === 0 && <p className="get">Alles aus dieser Datei ist schon in der App. ✓</p>}
+              {duplicates > 0 && (
+                <p className="small">
+                  {duplicates} {duplicates === 1 ? 'Eintrag ist' : 'Einträge sind'} schon in der App und{' '}
+                  {duplicates === 1 ? 'wird' : 'werden'} übersprungen.
+                </p>
+              )}
               <p>
-                Saldo danach:{' '}
+                Saldo der Datei:{' '}
                 {preview.transfers.length === 0
                   ? 'ausgeglichen'
                   : preview.transfers
@@ -218,7 +246,7 @@ export default function SplitwiseImport({ hid, me, members, nameOf, groups, onDo
         <button type="button" onClick={onCancel} disabled={busy}>
           Abbrechen
         </button>
-        <button className="primary" disabled={!mappingOk || busy || (target === NEW && !groupName.trim())} onClick={runImport}>
+        <button className="primary" disabled={!mappingOk || busy || fresh.length === 0 || (target === NEW && !groupName.trim())} onClick={runImport}>
           {busy ? 'Importiere …' : 'Importieren'}
         </button>
       </div>

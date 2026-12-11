@@ -37,3 +37,7 @@
 .import-summary { background: var(--bg); border-radius: 10px; padding: 0.75rem; }
 .import-summary p { margin: 0; }
 .import-summary ul { margin: 0.4rem 0 0; padding-left: 1.2rem; }
+.sort-btns { display: flex; gap: 0.1rem; }
+.sort-btns .icon-btn { font-size: 1rem; padding: 0.35rem 0.6rem; }
+.sort-btns .icon-btn:disabled { opacity: 0.25; }
+.delete-box { border-top: 1px solid var(--border); padding-top: 0.75rem; }

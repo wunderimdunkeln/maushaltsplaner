@@ -8,10 +8,12 @@ import {
   query,
   serverTimestamp,
   updateDoc,
+  writeBatch,
 } from 'firebase/firestore'
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { db } from '../firebase'
 import { useMembers } from '../members'
+import { useSession } from '../session'
 import './costs.css'
 import ExpenseForm, { type ExpenseDraft } from './ExpenseForm'
 import {
@@ -31,6 +33,12 @@ import {
 import GroupForm from './GroupForm'
 import GroupsOverview from './GroupsOverview'
 
+type CostsSettings = {
+  order?: string[]
+  defaultGroup?: string | null
+  general?: { name?: string; icon?: string; hidden?: boolean }
+}
+
 type View = { type: 'list' } | { type: 'group-edit' } | { type: 'new' } | { type: 'edit'; expense: Expense } | { type: 'settle'; transfer: Transfer }
 
 const monthLabel = (date: string) =>
@@ -41,7 +49,10 @@ const dayLabel = (date: string) =>
 export default function Costs() {
   const { hid, me, members, nameOf } = useMembers()
   const [allExpenses, setExpenses] = useState<Expense[]>([])
-  const [storedGroups, setGroups] = useState<ExpenseGroup[]>([])
+  const [storedGroups, setGroups] = useState<ExpenseGroup[] | null>(null)
+  const { household } = useSession()
+  const settings = (household as { costs?: CostsSettings } | null)?.costs ?? {}
+  const householdRef = doc(db, 'households', hid)
   const [selected, setSelected] = useState<string | null>(null)
   const [view, setView] = useState<View>({ type: 'list' })
 
@@ -67,7 +78,30 @@ export default function Costs() {
       ),
     [hid],
   )
-  const groups = useMemo(() => [GENERAL_GROUP, ...storedGroups], [storedGroups])
+  const generalName = settings.general?.name
+  const generalIcon = settings.general?.icon
+  const generalHidden = settings.general?.hidden ?? false
+  const order = settings.order
+  const hasUngrouped = allExpenses.some((e) => groupIdOf(e) === GENERAL_GROUP.id)
+  const groups = useMemo(() => {
+    const general = { ...GENERAL_GROUP, name: generalName || GENERAL_GROUP.name, icon: generalIcon || GENERAL_GROUP.icon }
+    // „Allgemein“ bleibt sichtbar, solange noch Einträge ohne Gruppe existieren
+    const list = [...(generalHidden && !hasUngrouped ? [] : [general]), ...(storedGroups ?? [])]
+    const pos = (id: string) => {
+      const i = order?.indexOf(id) ?? -1
+      return i < 0 ? Number.MAX_SAFE_INTEGER : i
+    }
+    return list.map((g, i) => ({ g, i })).sort((a, b) => pos(a.g.id) - pos(b.g.id) || a.i - b.i).map((x) => x.g)
+  }, [storedGroups, generalName, generalIcon, generalHidden, hasUngrouped, order])
+
+  // Standardgruppe beim Öffnen des Tabs direkt anzeigen (einmal, sobald die Gruppen geladen sind)
+  const defaultGroup = settings.defaultGroup
+  const openedDefault = useRef(false)
+  useEffect(() => {
+    if (openedDefault.current || storedGroups === null || household === null) return
+    openedDefault.current = true
+    if (defaultGroup && groups.some((g) => g.id === defaultGroup)) setSelected(defaultGroup)
+  }, [storedGroups, household, defaultGroup, groups])
   const group = groups.find((g) => g.id === selected)
   const expenses = useMemo(
     () => (group ? allExpenses.filter((e) => groupIdOf(e) === group.id) : []),
@@ -116,6 +150,8 @@ export default function Costs() {
       <GroupsOverview
         hid={hid}
         groups={groups}
+        defaultGroup={defaultGroup}
+        onReorder={(ids) => updateDoc(householdRef, { 'costs.order': ids })}
         expenses={allExpenses}
         members={members}
         me={me}
@@ -124,12 +160,13 @@ export default function Costs() {
           setSelected(id)
           setView({ type: 'list' })
         }}
-        onCreate={async (name, icon) => {
+        onCreate={async (name, icon, makeDefault) => {
           const ref = await addDoc(collection(db, 'households', hid, 'expenseGroups'), {
             name,
             icon,
             createdAt: serverTimestamp(),
           })
+          if (makeDefault) await updateDoc(householdRef, { 'costs.defaultGroup': ref.id })
           setSelected(ref.id)
           setView({ type: 'list' })
         }}
@@ -141,16 +178,30 @@ export default function Costs() {
     return (
       <GroupForm
         initial={group}
-        canDelete={group.id !== GENERAL_GROUP.id && expenses.length === 0}
+        isDefault={defaultGroup === group.id}
+        entryCount={expenses.length}
+        moveTargets={groups.filter((g) => g.id !== group.id)}
         onCancel={() => setView({ type: 'list' })}
-        onSave={async (name, icon) => {
-          if (group.id !== GENERAL_GROUP.id)
-            await updateDoc(doc(db, 'households', hid, 'expenseGroups', group.id), { name, icon })
+        onSave={async (name, icon, makeDefault) => {
+          if (group.id === GENERAL_GROUP.id) await updateDoc(householdRef, { 'costs.general.name': name, 'costs.general.icon': icon })
+          else await updateDoc(doc(db, 'households', hid, 'expenseGroups', group.id), { name, icon })
+          if (makeDefault !== (defaultGroup === group.id))
+            await updateDoc(householdRef, { 'costs.defaultGroup': makeDefault ? group.id : null })
           setView({ type: 'list' })
         }}
-        onDelete={async () => {
-          await deleteDoc(doc(db, 'households', hid, 'expenseGroups', group.id))
-          setSelected(null)
+        onDelete={async (moveTo) => {
+          if (moveTo) {
+            for (let i = 0; i < expenses.length; i += 400) {
+              const b = writeBatch(db)
+              for (const e of expenses.slice(i, i + 400)) b.update(doc(col, e.id), { groupId: moveTo })
+              await b.commit()
+            }
+          }
+          if (group.id === GENERAL_GROUP.id) await updateDoc(householdRef, { 'costs.general.hidden': true })
+          else await deleteDoc(doc(db, 'households', hid, 'expenseGroups', group.id))
+          if (defaultGroup === group.id) await updateDoc(householdRef, { 'costs.defaultGroup': null })
+          setSelected(moveTo)
+          setView({ type: 'list' })
         }}
       />
     )
@@ -204,11 +255,9 @@ export default function Costs() {
         <h2 className="group-nav-title">
           {group.icon} {group.name}
         </h2>
-        {group.id !== GENERAL_GROUP.id && (
-          <button className="icon-btn" aria-label="Gruppe bearbeiten" onClick={() => setView({ type: 'group-edit' })}>
-            ⋯
-          </button>
-        )}
+        <button className="icon-btn" aria-label="Gruppe bearbeiten" onClick={() => setView({ type: 'group-edit' })}>
+          ⋯
+        </button>
       </div>
       <section className="card stack balance-card">
         {transfers.length === 0 ? (
