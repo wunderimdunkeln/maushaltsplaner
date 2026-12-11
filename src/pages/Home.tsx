@@ -189,7 +189,6 @@ function BackupSettings() {
   )
 }
 
-<<<<<<< HEAD
 // Automatische Sicherung in pCloud (Server legt jede Woche eine Datei ab)
 type PcloudState = { connected: boolean; connectedBy?: string; lastBackup?: string | null; lastError?: string | null }
 
@@ -250,7 +249,9 @@ function PcloudBackup() {
       </div>
       {info && <p className="small">{info}</p>}
     </>
-=======
+  )
+}
+
 const buildTime = new Date(__BUILD_TIME__).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })
 
 function UpdateChanges() {
@@ -294,7 +295,6 @@ function UpdateSettings() {
         {update === 'checking' ? 'Suche …' : 'Nach Updates suchen'}
       </button>
     </section>
->>>>>>> origin/main
   )
 }
 
