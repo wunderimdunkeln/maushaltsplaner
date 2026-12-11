@@ -38,7 +38,7 @@ export async function registerDevice(uid: string) {
 
 // ---- Änderungen sammeln und gebündelt melden ----
 
-type Pending = { householdId: string; added: string[]; checked: string[] }
+type Pending = { householdId: string; added: string[]; checked: string[]; recipes: string[]; tasks: string[] }
 let pending: Pending | null = null
 let timer: ReturnType<typeof setTimeout> | undefined
 const DELAY_MS = 30_000 // 30 s nach der letzten Änderung wird gesendet
@@ -49,7 +49,7 @@ function schedule() {
 }
 
 function buffer(householdId: string) {
-  if (!pending || pending.householdId !== householdId) pending = { householdId, added: [], checked: [] }
+  if (!pending || pending.householdId !== householdId) pending = { householdId, added: [], checked: [], recipes: [], tasks: [] }
   return pending
 }
 
@@ -64,6 +64,36 @@ export function noteChecked(householdId: string, name: string, checked: boolean)
   p.checked = p.checked.filter((n) => n !== name)
   if (checked) p.checked.push(name)
   schedule()
+}
+
+/** Neues Rezept angelegt (wird mit anderen Änderungen gebündelt gemeldet) */
+export function noteRecipe(householdId: string, title: string) {
+  const p = buffer(householdId)
+  if (title && !p.recipes.includes(title)) p.recipes.push(title)
+  schedule()
+}
+
+/** Neue Aufgabe angelegt */
+export function noteTask(householdId: string, title: string) {
+  const p = buffer(householdId)
+  if (title && !p.tasks.includes(title)) p.tasks.push(title)
+  schedule()
+}
+
+/** Meldet dem Server, dass eine neue App-Version bereitliegt. Er schickt dann einmalig eine
+ *  Push-Nachricht mit den Neuerungen an die anderen Haushaltsmitglieder. */
+export async function reportNewVersion() {
+  try {
+    await auth.authStateReady()
+    const user = auth.currentUser
+    if (!user) return
+    await fetch('/api/notify-update', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${await user.getIdToken()}` },
+    })
+  } catch {
+    // offline o. ä.: das nächste Gerät meldet es
+  }
 }
 
 export function noteRemoved(householdId: string, name: string) {
@@ -101,7 +131,7 @@ function flush() {
   clearTimeout(timer)
   const p = pending
   pending = null
-  if (!p || (p.added.length === 0 && p.checked.length === 0)) return
+  if (!p || (p.added.length + p.checked.length + p.recipes.length + p.tasks.length === 0)) return
   const idToken = cachedIdToken
   if (!idToken) return
   void fetch('/api/notify', {

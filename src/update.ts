@@ -30,7 +30,11 @@ export function applyUpdate() {
 function watchInstalling(reg: ServiceWorkerRegistration) {
   const sw = reg.installing
   const done = () => {
-    if (reg.waiting && navigator.serviceWorker.controller && state !== 'applying') set('available')
+    if (reg.waiting && navigator.serviceWorker.controller && state !== 'applying') {
+      set('available')
+      // Den Server die anderen per Push informieren lassen (er sendet pro Version nur einmal)
+      import('./notifications').then((m) => m.reportNewVersion()).catch(() => {})
+    }
   }
   if (!sw) return done()
   sw.addEventListener('statechange', () => {

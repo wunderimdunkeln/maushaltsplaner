@@ -36,7 +36,8 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((wins) => {
       const win = wins[0]
-      if (win) return win.focus()
+      // Offenes App-Fenster auf den passenden Tab bringen (z. B. #rezepte)
+      if (win) return win.focus().then((w) => (url.includes('#') ? w.navigate(url).catch(() => w) : w))
       return self.clients.openWindow(url)
     }),
   )

@@ -1,5 +1,6 @@
 import { addDoc, collection, deleteDoc, doc, serverTimestamp, updateDoc } from 'firebase/firestore'
 import { auth, db } from '../firebase'
+import { noteRecipe } from '../notifications'
 import { shrinkBase64 } from './images'
 import { parseRecipeText } from './textParser'
 import { emptyDraft, type RecipeDraft } from './types'
@@ -42,6 +43,7 @@ export async function saveRecipe(hid: string, draft: RecipeDraft, id?: string, c
     return id
   }
   const ref = await addDoc(col(hid), { ...draft, createdAt: serverTimestamp(), createdBy: createdBy ?? '' })
+  noteRecipe(hid, draft.title)
   return ref.id
 }
 

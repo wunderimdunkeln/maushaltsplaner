@@ -13,6 +13,7 @@ import {
 } from 'firebase/firestore'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { db } from '../firebase'
+import { noteTask } from '../notifications'
 import { useMembers } from '../members'
 import TaskForm from './TaskForm'
 import {
@@ -154,7 +155,10 @@ export default function Tasks() {
 
   async function save(draft: TaskDraft, id?: string) {
     if (id) await updateDoc(doc(col, id), { ...draft, updatedAt: serverTimestamp() })
-    else await addDoc(col, { ...draft, done: false, lastDone: null, createdAt: serverTimestamp() })
+    else {
+      await addDoc(col, { ...draft, done: false, lastDone: null, createdAt: serverTimestamp() })
+      noteTask(hid, draft.title)
+    }
     setView({ type: 'list' })
   }
 
