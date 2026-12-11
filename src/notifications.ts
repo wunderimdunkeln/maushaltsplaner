@@ -1,4 +1,5 @@
 import { arrayUnion, doc, setDoc } from 'firebase/firestore'
+import { onIdTokenChanged } from 'firebase/auth'
 import { getMessaging, getToken, isSupported } from 'firebase/messaging'
 import { app, auth, db } from './firebase'
 import { vapidKey } from './firebaseConfig'
@@ -69,15 +70,39 @@ export function noteRemoved(householdId: string, name: string) {
   schedule()
 }
 
-async function flush() {
+/** Sendet eine Test-Nachricht an die eigenen Geräte und liefert eine lesbare Diagnose. */
+export async function sendTest(): Promise<string> {
+  const user = auth.currentUser
+  if (!user) return 'Nicht angemeldet.'
+  try {
+    const res = await fetch('/api/notify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await user.getIdToken()}` },
+      body: JSON.stringify({ test: true }),
+    })
+    const text = await res.text()
+    if (!res.ok) return `Server-Fehler ${res.status}: ${text.slice(0, 300)}`
+    const r = JSON.parse(text) as { tokens: number; sent: number; errors: string[] }
+    return `Geräte: ${r.tokens}, gesendet: ${r.sent}${r.errors.length ? `, Fehler: ${r.errors.join(' | ')}` : ''}`
+  } catch (e) {
+    return `Fehler: ${e instanceof Error ? e.message : String(e)}`
+  }
+}
+
+// Anmelde-Token vorhalten, damit beim Schließen der App sofort (ohne Warten) gesendet werden kann
+let cachedIdToken = ''
+onIdTokenChanged(auth, async (u) => {
+  cachedIdToken = u ? await u.getIdToken() : ''
+})
+
+function flush() {
   clearTimeout(timer)
   const p = pending
   pending = null
   if (!p || (p.added.length === 0 && p.checked.length === 0)) return
-  const user = auth.currentUser
-  if (!user) return
-  const idToken = await user.getIdToken()
-  await fetch('/api/notify', {
+  const idToken = cachedIdToken
+  if (!idToken) return
+  void fetch('/api/notify', {
     method: 'POST',
     keepalive: true,
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
@@ -89,3 +114,4 @@ async function flush() {
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') flush()
 })
+window.addEventListener('pagehide', flush)

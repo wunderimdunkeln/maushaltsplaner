@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { enablePush, pushState, registerDevice, type PushState } from '../notifications'
+import { enablePush, pushState, registerDevice, sendTest, type PushState } from '../notifications'
 import { logout, useSession } from '../session'
 import ShoppingList from '../shopping/ShoppingList'
 
@@ -20,14 +20,18 @@ function PushSettings() {
   const { user } = useSession()
   const [state, setState] = useState<PushState | null>(null)
   const [busy, setBusy] = useState(false)
+  const [info, setInfo] = useState('')
   useEffect(() => {
     pushState().then(setState)
   }, [])
 
   async function enable() {
     setBusy(true)
+    setInfo('')
     try {
       await enablePush(user!.uid)
+    } catch (e) {
+      setInfo(`Registrierung fehlgeschlagen: ${e instanceof Error ? e.message : String(e)}`)
     } finally {
       setState(await pushState())
       setBusy(false)
@@ -37,7 +41,29 @@ function PushSettings() {
   return (
     <section className="card stack">
       <h2>Benachrichtigungen</h2>
-      {state === 'on' && <p className="muted">Aktiv. Du erfährst, wenn etwas auf die Einkaufsliste kommt oder abgehakt wird.</p>}
+      {state === 'on' && (
+        <>
+          <p className="muted">Aktiv. Du erfährst, wenn etwas auf die Einkaufsliste kommt oder abgehakt wird.</p>
+          <button
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true)
+              setInfo('Sende …')
+              try {
+                await registerDevice(user!.uid)
+                setInfo(await sendTest())
+              } catch (e) {
+                setInfo(`Registrierung fehlgeschlagen: ${e instanceof Error ? e.message : String(e)}`)
+              } finally {
+                setBusy(false)
+              }
+            }}
+          >
+            Test-Benachrichtigung an mich
+          </button>
+        </>
+      )}
+      {info && <p className="small">{info}</p>}
       {state === 'off' && (
         <>
           <p className="muted">Bekomme eine Nachricht, wenn dein Partner etwas hinzufügt oder abhakt.</p>

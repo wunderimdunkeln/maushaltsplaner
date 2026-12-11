@@ -21,17 +21,35 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const idToken = (req.headers.authorization ?? '').replace(/^Bearer /, '')
     const { uid } = await getAuth().verifyIdToken(idToken)
 
-    const { householdId, added = [], checked = [] } = req.body as {
+    const { householdId, added = [], checked = [], test = false } = req.body as {
       householdId: string
       added?: string[]
       checked?: string[]
+      test?: boolean
+    }
+    const db = getFirestore()
+
+    // Test: an die eigenen Geräte senden und Details zurückgeben
+    if (test) {
+      const me = await db.doc(`users/${uid}`).get()
+      const tokens = (me.get('fcmTokens') as string[] | undefined) ?? []
+      if (!tokens.length) return res.status(200).json({ tokens: 0, sent: 0, errors: ['Kein Gerät registriert'] })
+      const r = await getMessaging().sendEachForMulticast({
+        tokens,
+        data: { title: 'Test vom Maushaltsplaner', body: 'Benachrichtigungen funktionieren 🐭', url: '/' },
+        webpush: { headers: { Urgency: 'high', TTL: '600' } },
+      })
+      return res.status(200).json({
+        tokens: tokens.length,
+        sent: r.successCount,
+        errors: r.responses.filter((x) => x.error).map((x) => `${x.error!.code}: ${x.error!.message}`),
+      })
     }
     const clean = (a: unknown[]) => a.filter((x): x is string => typeof x === 'string').map((s) => s.slice(0, 80)).slice(0, 50)
     const addedNames = clean(added)
     const checkedNames = clean(checked)
     if (!householdId || (addedNames.length === 0 && checkedNames.length === 0)) return res.status(204).end()
 
-    const db = getFirestore()
     const household = await db.doc(`households/${householdId}`).get()
     const members: string[] = household.get('members') ?? []
     if (!members.includes(uid)) return res.status(403).end()
@@ -79,6 +97,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(200).json({ sent: result.successCount })
   } catch (e) {
     console.error(e)
-    return res.status(500).json({ error: 'notify failed' })
+    const msg = e instanceof Error ? e.message : String(e)
+    return res.status(500).json({ error: msg.slice(0, 300) })
   }
 }
