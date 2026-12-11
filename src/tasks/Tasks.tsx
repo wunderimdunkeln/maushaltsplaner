@@ -32,7 +32,7 @@ import './tasks.css'
 
 type View = { type: 'list' } | { type: 'new' } | { type: 'edit'; task: Task }
 type Filter = 'all' | string // 'all' oder uid
-type Undo = { text: string; taskId: string; prev: Partial<Task>; logId?: string }
+type Undo = { text: string; taskId: string; prev: Partial<Task>; logId?: string; restore?: Omit<Task, 'id'> }
 
 const STATE_FIELDS = ['due', 'assignee', 'done', 'lastDone'] as const
 
@@ -146,7 +146,8 @@ export default function Tasks() {
     const u = undo
     setUndo(null)
     const batch = writeBatch(db)
-    batch.update(doc(col, u.taskId), u.prev)
+    if (u.restore) batch.set(doc(col, u.taskId), { ...u.restore, createdAt: serverTimestamp() })
+    else batch.update(doc(col, u.taskId), u.prev)
     if (u.logId) batch.delete(doc(logCol, u.logId))
     await batch.commit()
   }
@@ -158,8 +159,14 @@ export default function Tasks() {
   }
 
   async function remove(id: string) {
+    const t = tasks.find((x) => x.id === id)
     await deleteDoc(doc(col, id))
     setView({ type: 'list' })
+    if (t) {
+      const { id: _id, ...rest } = t
+      void _id
+      showUndo({ text: `„${t.title}“ gelöscht`, taskId: id, prev: {}, restore: rest })
+    }
   }
 
   if (view.type !== 'list') {
@@ -236,6 +243,7 @@ export default function Tasks() {
                 onHandOver={t.assignMode !== 'anyone' && other(t.assignee) ? () => handOver(t, other(t.assignee)!) : undefined}
                 handOverTo={other(t.assignee)}
                 onEdit={() => setView({ type: 'edit', task: t })}
+                onDelete={() => remove(t.id)}
               />
             ))}
           </ul>
@@ -308,9 +316,10 @@ type ItemProps = {
   onHandOver?: () => void
   handOverTo?: string
   onEdit: () => void
+  onDelete: () => void
 }
 
-function TaskItem({ task: t, now, me, multi, nameOf, onDone, onSkip, onHandOver, handOverTo, onEdit }: ItemProps) {
+function TaskItem({ task: t, now, me, multi, nameOf, onDone, onSkip, onHandOver, handOverTo, onEdit, onDelete }: ItemProps) {
   const [menu, setMenu] = useState(false)
   const who =
     !multi ? null : t.assignMode === 'anyone' ? 'wer Zeit hat' : t.assignee ? (t.assignee === me ? 'du' : nameOf(t.assignee)) : null
@@ -336,11 +345,9 @@ function TaskItem({ task: t, now, me, multi, nameOf, onDone, onSkip, onHandOver,
         </span>
         {t.note && <span className="small muted task-note">{t.note}</span>}
       </div>
-      {(onSkip || onHandOver) && (
-        <button className="icon-btn" onClick={() => setMenu(!menu)} aria-label="Mehr">
-          ⋯
-        </button>
-      )}
+      <button className="icon-btn" onClick={() => setMenu(!menu)} aria-label="Mehr">
+        ⋯
+      </button>
       {menu && (
         <div className="chips task-actions">
           {onHandOver && handOverTo && (
@@ -353,6 +360,9 @@ function TaskItem({ task: t, now, me, multi, nameOf, onDone, onSkip, onHandOver,
               ⏭ Diesmal überspringen
             </button>
           )}
+          <button className="chip danger" onClick={() => { setMenu(false); onDelete() }}>
+            🗑 Löschen
+          </button>
         </div>
       )}
     </li>
