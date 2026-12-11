@@ -35,6 +35,7 @@ npm run build   # Produktions-Build nach dist/
 2. In der Firebase Console unter Firestore → Regeln den Inhalt von `firestore.rules` einfügen und veröffentlichen.
 3. Unter Authentication → Anmeldemethode "E-Mail/Passwort" (und optional Google) aktivieren.
 4. Unter Authentication → Einstellungen → Autorisierte Domains die Domain der gehosteten App hinzufügen.
+5. In Vercel unter Settings → Environment Variables `FIREBASE_SERVICE_ACCOUNT` (Push) und `CRON_SECRET` (beliebiges langes Zufallswort, schützt die tägliche Aufgaben-Erinnerung `api/task-reminders.ts`) eintragen, danach neu deployen.
 
 ## Auf dem Handy installieren
 - **iPhone (Safari):** App-Adresse öffnen → Teilen-Symbol → "Zum Home-Bildschirm".
