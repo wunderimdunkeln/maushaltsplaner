@@ -179,7 +179,6 @@ button.link.small { align-self: flex-start; padding: 0; }
 }
 .toast button.link { color: #8fd6b4; font-weight: 600; white-space: nowrap; padding: 0.4rem 0.5rem; }
 
-<<<<<<< HEAD
 /* Portionen und Wochen-Essensplan */
 .stepper { display: flex; align-items: center; gap: 0.3rem; margin-left: auto; margin-right: 0.75rem; font-size: 0.9rem; }
 .stepper button { width: 2rem; height: 2rem; padding: 0; border-radius: 50%; font-size: 1.1rem; line-height: 1; }
@@ -199,11 +198,10 @@ button.link.small { align-self: flex-start; padding: 0; }
 .plan-meal .icon-btn { padding: 0.2rem 0.4rem; }
 .plan-open { align-self: flex-start; }
 .group-head button.link.small { align-self: center; }
-=======
+
 /* Hinweis auf ein App-Update */
 .tabbar .icon { position: relative; }
 .badge-alert { position: absolute; top: -5px; right: -9px; min-width: 15px; height: 15px; border-radius: 50%; background: #d64545; color: #fff; border: 2px solid var(--card); font-size: 11px; font-weight: 700; line-height: 15px; text-align: center; box-sizing: content-box; }
 .update-card { border: 2px solid var(--green); }
 .changes { margin: 0.25rem 0 0; padding-left: 1.2rem; }
 .changes li { margin: 0.2rem 0; }
->>>>>>> origin/main
