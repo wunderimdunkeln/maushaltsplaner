@@ -1,0 +1,32 @@
+# Hausplaner
+
+Gemeinsame Haushalts-App für zwei: Einkaufsliste, Rezepte, Aufgaben und Kostenteilung.
+Läuft als installierbare Web-App (PWA) auf iPhone und Android, Daten liegen in Firebase (kostenloser Spark-Tarif).
+
+## Technik
+- React + TypeScript + Vite, PWA über `vite-plugin-pwa`
+- Firebase Authentication (E-Mail/Passwort, optional Google)
+- Cloud Firestore mit Offline-Cache, Sicherheitsregeln in `firestore.rules`
+
+## Datenmodell
+- `users/{uid}`: Name, `householdId`
+- `households/{id}`: Name, `members` (UIDs), `inviteCode`
+- `households/{id}/...`: alle Haushaltsdaten (Einkaufsliste, Rezepte, ...), nur für Mitglieder
+- `invites/{code}`: verweist auf den Haushalt, damit der Partner per Code beitreten kann
+
+## Entwickeln
+```bash
+npm install
+npm run dev     # lokal starten
+npm run build   # Produktions-Build nach dist/
+```
+
+## Einrichtung
+1. Firebase-Konfiguration in `src/firebaseConfig.ts` eintragen.
+2. In der Firebase Console unter Firestore → Regeln den Inhalt von `firestore.rules` einfügen und veröffentlichen.
+3. Unter Authentication → Anmeldemethode "E-Mail/Passwort" (und optional Google) aktivieren.
+4. Unter Authentication → Einstellungen → Autorisierte Domains die Domain der gehosteten App hinzufügen.
+
+## Auf dem Handy installieren
+- **iPhone (Safari):** App-Adresse öffnen → Teilen-Symbol → "Zum Home-Bildschirm".
+- **Android (Chrome):** App-Adresse öffnen → Menü ⋮ → "App installieren".
