@@ -8,6 +8,7 @@ const COLLECTIONS = [
   'itemHistory',
   'shops',
   'recipes',
+  'mealPlan',
   'tasks',
   'taskLog',
   'expenses',
