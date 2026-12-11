@@ -38,10 +38,10 @@ npm run build   # Produktions-Build nach dist/
 5. In Vercel unter Settings → Environment Variables `FIREBASE_SERVICE_ACCOUNT` (Push) und `CRON_SECRET` (beliebiges langes Zufallswort, schützt die tägliche Aufgaben-Erinnerung `api/task-reminders.ts`) eintragen, danach neu deployen.
 
 ## Automatische Sicherung in pCloud (optional)
-1. Unter https://docs.pcloud.com/my_apps/ eine neue App anlegen (kostenlos), Zugriff auf alle Dateien mit Schreibrecht.
-2. Als Redirect-URI `https://maushaltsplaner.vercel.app/api/pcloud` eintragen.
-3. Client ID und Client Secret in Vercel als `PCLOUD_CLIENT_ID` und `PCLOUD_CLIENT_SECRET` eintragen, neu deployen.
-4. In der App unter Haushalt → Datensicherung „Mit pCloud verbinden“. Danach legt `api/pcloud-backup.ts` jeden Montag früh eine Sicherung in `/Maushaltsplaner-Sicherungen` ab. Der Zugangsschlüssel liegt in `secrets/{haushalt}`, das die Sicherheitsregeln für die App sperren.
+- In der App unter Haushalt → Datensicherung „Mit pCloud verbinden“ und pCloud-E-Mail und -Passwort eingeben. Der Server prüft den Zugang per WebDAV (EU: `ewebdav.pcloud.com`, USA: `webdav.pcloud.com`) und legt sofort eine Sicherung ab.
+- Danach legt `api/pcloud-backup.ts` jeden Montag früh eine Sicherung in `/Maushaltsplaner-Sicherungen` ab.
+- Das Passwort liegt AES-verschlüsselt in `secrets/{haushalt}` (keine Sicherheitsregel, also nur für den Server erreichbar). Der Schlüssel wird aus `CRON_SECRET` abgeleitet; ändert sich das, muss man neu verbinden.
+- Mit aktivierter Zwei-Faktor-Anmeldung bei pCloud funktioniert WebDAV nicht.
 
 ## Auf dem Handy installieren
 - **iPhone (Safari):** App-Adresse öffnen → Teilen-Symbol → "Zum Home-Bildschirm".

@@ -190,14 +190,14 @@ function BackupSettings() {
 }
 
 // Automatische Sicherung in pCloud (Server legt jede Woche eine Datei ab)
-type PcloudState = { connected: boolean; connectedBy?: string; lastBackup?: string | null; lastError?: string | null }
+type PcloudState = { connected: boolean; connectedBy?: string; account?: string; lastBackup?: string | null; lastError?: string | null }
 
-async function pcloudCall(action: string) {
+async function pcloudCall(action: string, extra: Record<string, string> = {}) {
   const { auth } = await import('../firebase')
   const res = await fetch('/api/pcloud', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await auth.currentUser!.getIdToken()}` },
-    body: JSON.stringify({ action }),
+    body: JSON.stringify({ action, ...extra }),
   })
   const data = await res.json().catch(() => ({}))
   if (!res.ok) throw new Error(data.error ?? `Fehler ${res.status}`)
@@ -209,11 +209,14 @@ function PcloudBackup() {
   const pc = (household as { pcloud?: PcloudState } | null)?.pcloud
   const [busy, setBusy] = useState(false)
   const [info, setInfo] = useState('')
-  const run = async (action: string, done?: (data: Record<string, unknown>) => void) => {
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [form, setForm] = useState(false)
+  const run = async (action: string, done?: (data: Record<string, unknown>) => void, extra?: Record<string, string>) => {
     setBusy(true)
     setInfo('')
     try {
-      const data = await pcloudCall(action)
+      const data = await pcloudCall(action, extra)
       done?.(data)
     } catch (e) {
       setInfo(e instanceof Error ? e.message : String(e))
@@ -222,21 +225,51 @@ function PcloudBackup() {
     }
   }
   if (!pc?.connected) {
+    if (!form)
+      return (
+        <>
+          <p className="muted small">Oder automatisch: einmal mit pCloud verbinden, dann landet jede Woche eine Sicherung im Ordner „Maushaltsplaner-Sicherungen“.</p>
+          <button onClick={() => setForm(true)}>☁️ Mit pCloud verbinden</button>
+        </>
+      )
     return (
-      <>
-        <p className="muted small">Oder automatisch: einmal mit pCloud verbinden, dann landet jede Woche eine Sicherung im Ordner „Maushaltsplaner-Sicherungen“.</p>
-        <button disabled={busy} onClick={() => run('start', (d) => window.location.assign(String(d.url)))}>
-          ☁️ Mit pCloud verbinden
-        </button>
+      <form
+        className="stack"
+        onSubmit={(e) => {
+          e.preventDefault()
+          run(
+            'connect',
+            (d) => {
+              setPassword('')
+              setInfo(d.count != null ? `Verbunden, ${d.count} Einträge gesichert.` : 'Verbunden, die erste Sicherung hat aber nicht geklappt.')
+            },
+            { email, password },
+          )
+        }}
+      >
+        <p className="muted small">
+          Deine pCloud-Anmeldung. Das Passwort wird verschlüsselt auf dem Server gespeichert und nur für die Sicherung
+          benutzt. Hast du bei pCloud die Zwei-Faktor-Anmeldung an, klappt es leider nicht.
+        </p>
+        <input type="email" placeholder="pCloud-E-Mail" autoComplete="off" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        <input type="password" placeholder="pCloud-Passwort" autoComplete="off" required value={password} onChange={(e) => setPassword(e.target.value)} />
+        <div className="row2">
+          <button type="button" onClick={() => setForm(false)}>
+            Abbrechen
+          </button>
+          <button className="primary" disabled={busy}>
+            {busy ? 'Verbinde …' : 'Verbinden'}
+          </button>
+        </div>
         {info && <p className="small">{info}</p>}
-      </>
+      </form>
     )
   }
   const last = pc.lastBackup ? new Date(pc.lastBackup).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }) : 'noch keine'
   return (
     <>
       <p className="small">
-        ☁️ Mit pCloud verbunden{pc.connectedBy ? ` (von ${pc.connectedBy})` : ''}. Wöchentliche Sicherung, zuletzt: {last}.
+        ☁️ Mit pCloud verbunden{pc.account ? ` (${pc.account})` : ''}. Wöchentliche Sicherung, zuletzt: {last}.
       </p>
       {pc.lastError && <p className="error small">Letzter Versuch fehlgeschlagen: {pc.lastError}</p>}
       <div className="row2">

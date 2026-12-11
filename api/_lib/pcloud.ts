@@ -1,57 +1,79 @@
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto'
 import type { Firestore } from 'firebase-admin/firestore'
 import { buildBackup } from './backup.js'
 
-// pCloud-Anbindung (https://docs.pcloud.com). Braucht in Vercel PCLOUD_CLIENT_ID und PCLOUD_CLIENT_SECRET
-// aus einer bei pCloud registrierten App. Der Zugangsschlüssel pro Haushalt liegt in secrets/{haushalt},
-// das die Sicherheitsregeln für die App komplett sperren (nur der Server kommt dran).
+// pCloud-Sicherung über WebDAV (https://help.pcloud.com/article/webdav).
+// Anmeldung mit pCloud-E-Mail und -Passwort; je nach Rechenzentrum EU oder USA.
+// Die Zugangsdaten liegen verschlüsselt in secrets/{haushalt}. Für diesen Bereich gibt es
+// keine Sicherheitsregel, die App kann ihn also nicht lesen, nur der Server.
+// Der Schlüssel wird aus CRON_SECRET abgeleitet: Ändert sich CRON_SECRET, muss man neu verbinden.
 
-export const FOLDER = '/Maushaltsplaner-Sicherungen'
+export const FOLDER = 'Maushaltsplaner-Sicherungen'
+const HOSTS = ['ewebdav.pcloud.com', 'webdav.pcloud.com']
 
-export function credentials() {
-  const id = process.env.PCLOUD_CLIENT_ID
-  const secret = process.env.PCLOUD_CLIENT_SECRET
-  if (!id || !secret) throw new Error('PCLOUD_CLIENT_ID und PCLOUD_CLIENT_SECRET fehlen in Vercel (Environment Variables)')
-  return { id, secret }
+function key() {
+  const secret = process.env.CRON_SECRET
+  if (!secret) throw new Error('Umgebungsvariable CRON_SECRET fehlt')
+  return createHash('sha256').update(`pcloud:${secret}`).digest()
+}
+export function encrypt(text: string) {
+  const iv = randomBytes(12)
+  const c = createCipheriv('aes-256-gcm', key(), iv)
+  const data = Buffer.concat([c.update(text, 'utf8'), c.final()])
+  return [iv, c.getAuthTag(), data].map((b) => b.toString('base64')).join('.')
+}
+export function decrypt(blob: string) {
+  const [iv, tag, data] = blob.split('.').map((s) => Buffer.from(s, 'base64'))
+  const d = createDecipheriv('aes-256-gcm', key(), iv)
+  d.setAuthTag(tag)
+  return Buffer.concat([d.update(data), d.final()]).toString('utf8')
 }
 
-type PcloudResult = { result: number; error?: string } & Record<string, unknown>
+type Login = { email: string; password: string; host: string }
+const auth = (l: Login) => `Basic ${Buffer.from(`${l.email}:${l.password}`).toString('base64')}`
 
-async function call(host: string, method: string, params: Record<string, string>, body?: FormData) {
-  const url = `https://${host}/${method}?${new URLSearchParams(params)}`
-  const r = await fetch(url, { method: body ? 'POST' : 'GET', body, signal: AbortSignal.timeout(50_000) })
-  const data = (await r.json()) as PcloudResult
-  if (data.result !== 0) throw new Error(`pCloud: ${data.error ?? `Fehler ${data.result}`}`)
-  return data
+async function dav(l: Login, method: string, path: string, body?: string, headers: Record<string, string> = {}) {
+  return fetch(`https://${l.host}/${path}`, {
+    method,
+    body,
+    headers: { Authorization: auth(l), ...headers },
+    signal: AbortSignal.timeout(50_000),
+  })
 }
 
-/** Code aus der Anmeldung gegen einen dauerhaften Zugangsschlüssel tauschen */
-export async function exchangeCode(host: string, code: string) {
-  const { id, secret } = credentials()
-  const data = await call(host, 'oauth2_token', { client_id: id, client_secret: secret, code })
-  return String(data.access_token)
+/** Prüft die Anmeldedaten und findet das passende Rechenzentrum (EU oder USA) */
+export async function findHost(email: string, password: string): Promise<string> {
+  for (const host of HOSTS) {
+    try {
+      const r = await dav({ email, password, host }, 'PROPFIND', '', undefined, { Depth: '0' })
+      if (r.status === 207 || r.ok) return host
+    } catch {
+      // Rechenzentrum nicht erreichbar: das andere versuchen
+    }
+  }
+  throw new Error(
+    'pCloud hat die Anmeldung abgelehnt. Stimmen E-Mail und Passwort? Bei aktivierter Zwei-Faktor-Anmeldung funktioniert WebDAV leider nicht.',
+  )
 }
 
 /** Datei in den Sicherungsordner legen (Ordner wird bei Bedarf angelegt) */
-export async function upload(host: string, token: string, filename: string, content: string) {
-  await call(host, 'createfolderifnotexists', { access_token: token, path: FOLDER })
-  const form = new FormData()
-  form.append('file', new Blob([content], { type: 'application/json' }), filename)
-  await call(host, 'uploadfile', { access_token: token, path: FOLDER, filename, nopartial: '1', renameifexists: '1' }, form)
+async function upload(l: Login, filename: string, content: string) {
+  const mk = await dav(l, 'MKCOL', `${FOLDER}/`)
+  if (!mk.ok && mk.status !== 405) throw new Error(`pCloud: Ordner anlegen fehlgeschlagen (${mk.status})`)
+  const put = await dav(l, 'PUT', `${FOLDER}/${encodeURIComponent(filename)}`, content, { 'Content-Type': 'application/json' })
+  if (!put.ok) throw new Error(`pCloud: Hochladen fehlgeschlagen (${put.status})`)
 }
-
-// Nur echte pCloud-Server zulassen (die Adresse kommt bei der Anmeldung als Parameter zurück)
-export const isPcloudHost = (h: string) => /^e?api\.pcloud\.com$/.test(h)
 
 const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date())
 
 /** Sicherung eines Haushalts nach pCloud hochladen; merkt Zeitpunkt bzw. Fehler am Haushalt */
 export async function backupHousehold(db: Firestore, hid: string) {
   const secret = await db.doc(`secrets/${hid}`).get()
-  const pc = secret.get('pcloud') as { token: string; host: string } | undefined
+  const pc = secret.get('pcloud') as { email: string; password: string; host: string } | undefined
   if (!pc) throw new Error('Nicht mit pCloud verbunden')
   try {
     const { json, count } = await buildBackup(db, hid)
-    await upload(pc.host, pc.token, `maushaltsplaner-sicherung-${today()}.json`, json)
+    await upload({ email: pc.email, password: decrypt(pc.password), host: pc.host }, `maushaltsplaner-sicherung-${today()}.json`, json)
     await db.doc(`households/${hid}`).update({ 'pcloud.lastBackup': new Date().toISOString(), 'pcloud.lastError': null })
     return count
   } catch (e) {
@@ -60,4 +82,3 @@ export async function backupHousehold(db: Firestore, hid: string) {
     throw e
   }
 }
-
