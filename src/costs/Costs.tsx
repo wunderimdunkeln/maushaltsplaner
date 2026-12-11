@@ -114,6 +114,7 @@ export default function Costs() {
   if (!group) {
     return (
       <GroupsOverview
+        hid={hid}
         groups={groups}
         expenses={allExpenses}
         members={members}

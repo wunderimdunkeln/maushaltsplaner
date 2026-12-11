@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react'
 import GroupForm from './GroupForm'
+import SplitwiseImport from './SplitwiseImport'
 import { balances, formatEuro, groupIdOf, settleUp, type Expense, type ExpenseGroup } from './money'
 
 type Props = {
+  hid: string
   groups: ExpenseGroup[]
   expenses: Expense[]
   members: string[]
@@ -12,8 +14,9 @@ type Props = {
   onCreate: (name: string, icon: string) => Promise<void>
 }
 
-export default function GroupsOverview({ groups, expenses, members, me, nameOf, onOpen, onCreate }: Props) {
+export default function GroupsOverview({ hid, groups, expenses, members, me, nameOf, onOpen, onCreate }: Props) {
   const [creating, setCreating] = useState(false)
+  const [importing, setImporting] = useState(false)
 
   const total = useMemo(() => settleUp(balances(expenses, members)), [expenses, members])
   const perGroup = useMemo(
@@ -27,6 +30,21 @@ export default function GroupsOverview({ groups, expenses, members, me, nameOf, 
     [groups, expenses, members, me],
   )
 
+  if (importing)
+    return (
+      <SplitwiseImport
+        hid={hid}
+        me={me}
+        members={members}
+        nameOf={nameOf}
+        groups={groups}
+        onDone={(id) => {
+          setImporting(false)
+          onOpen(id)
+        }}
+        onCancel={() => setImporting(false)}
+      />
+    )
   if (creating) return <GroupForm onSave={onCreate} onCancel={() => setCreating(false)} />
 
   return (
@@ -88,6 +106,9 @@ export default function GroupsOverview({ groups, expenses, members, me, nameOf, 
       </ul>
 
       <button onClick={() => setCreating(true)}>+ Neue Gruppe</button>
+      <button className="link small" onClick={() => setImporting(true)}>
+        📥 Aus Splitwise importieren
+      </button>
     </div>
   )
 }
