@@ -1,0 +1,3 @@
+Passwort vergessen: Link zum Zurücksetzen per E-Mail.
+Datensicherung im Haushalt-Tab.
+Rückgängig auf der Einkaufsliste.
