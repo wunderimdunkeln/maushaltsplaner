@@ -50,10 +50,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setProfile(null)
     setProfileReady(false)
     if (!user) return
-    return onSnapshot(doc(db, 'users', user.uid), (snap) => {
-      setProfile(snap.exists() ? (snap.data() as Profile) : null)
-      setProfileReady(true)
-    })
+    return onSnapshot(
+      doc(db, 'users', user.uid),
+      { includeMetadataChanges: true },
+      (snap) => {
+        // Fehlt das Profil nur im Offline-Cache, auf den Server warten (sonst erscheint kurz die Willkommensseite)
+        if (!snap.exists() && snap.metadata.fromCache) return
+        setProfile(snap.exists() ? (snap.data() as Profile) : null)
+        setProfileReady(true)
+      },
+      () => setProfileReady(true),
+    )
   }, [user])
 
   const householdId = profile?.householdId
@@ -63,7 +70,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (!householdId) return
     return onSnapshot(
       doc(db, 'households', householdId),
+      { includeMetadataChanges: true },
       (snap) => {
+        if (!snap.exists() && snap.metadata.fromCache) return
         setHousehold(snap.exists() ? ({ id: snap.id, ...snap.data() } as Household) : null)
         setHouseholdReady(true)
       },

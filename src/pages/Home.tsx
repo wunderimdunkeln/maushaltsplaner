@@ -18,6 +18,19 @@ const tabs = [
 ] as const
 type TabId = (typeof tabs)[number]['id']
 
+const TAB_HASH: Record<TabId, string> = {
+  shopping: 'einkauf',
+  recipes: 'rezepte',
+  tasks: 'aufgaben',
+  costs: 'kosten',
+  settings: 'haushalt',
+}
+function readTabFromHash(): TabId {
+  const h = window.location.hash.slice(1).split('/')[0]
+  const found = (Object.keys(TAB_HASH) as TabId[]).find((t) => TAB_HASH[t] === h)
+  return found ?? 'shopping'
+}
+
 function PushSettings() {
   const { user } = useSession()
   const { partnerName } = useMembers()
@@ -151,7 +164,12 @@ function readSharedText() {
 export default function Home() {
   const [sharedUrl, setSharedUrl] = useState(readSharedUrl)
   const [sharedText, setSharedText] = useState(readSharedText)
-  const [tab, setTab] = useState<TabId>(sharedUrl || sharedText ? 'recipes' : 'shopping')
+  const [tab, setTabState] = useState<TabId>(sharedUrl || sharedText ? 'recipes' : readTabFromHash())
+  // Aktuellen Tab in der Adresse merken (#rezepte usw.), damit Neuladen auf derselben Seite landet
+  const setTab = (t: TabId) => {
+    setTabState(t)
+    window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#${TAB_HASH[t]}`)
+  }
   const { user } = useSession()
   useSyncMyName()
   // Geräte-Token aktuell halten, wenn Benachrichtigungen schon erlaubt sind
@@ -174,7 +192,7 @@ export default function Home() {
             onSharedHandled={() => {
               setSharedUrl('')
               setSharedText('')
-              window.history.replaceState(null, '', '/')
+              window.history.replaceState(null, '', '/#rezepte')
             }}
           />
         )}

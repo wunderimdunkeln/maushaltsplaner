@@ -1,5 +1,10 @@
 import { initializeApp } from 'firebase/app'
-import { getAuth } from 'firebase/auth'
+import {
+  browserLocalPersistence,
+  browserPopupRedirectResolver,
+  indexedDBLocalPersistence,
+  initializeAuth,
+} from 'firebase/auth'
 import {
   initializeFirestore,
   persistentLocalCache,
@@ -8,7 +13,14 @@ import {
 import { firebaseConfig } from './firebaseConfig'
 
 export const app = initializeApp(firebaseConfig)
-export const auth = getAuth(app)
+// Anmeldung dauerhaft auf dem Gerät speichern (IndexedDB, notfalls localStorage)
+export const auth = initializeAuth(app, {
+  persistence: [indexedDBLocalPersistence, browserLocalPersistence],
+  popupRedirectResolver: browserPopupRedirectResolver,
+})
+
+// Browser bitten, die gespeicherten Daten (Login, Offline-Cache) nicht automatisch zu löschen
+navigator.storage?.persist?.().catch(() => {})
 // Offline-Cache: Listen funktionieren auch ohne Netz (z. B. im Supermarkt)
 export const db = initializeFirestore(app, {
   localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
