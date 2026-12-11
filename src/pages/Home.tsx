@@ -4,6 +4,7 @@ import { logout, saveDisplayName, useSession } from '../session'
 import Costs from '../costs/Costs'
 import ShoppingList from '../shopping/ShoppingList'
 import Recipes from '../recipes/Recipes'
+import Tasks from '../tasks/Tasks'
 import { extractUrl } from '../recipes/api'
 
 const tabs = [
@@ -14,10 +15,6 @@ const tabs = [
   { id: 'settings', label: 'Haushalt', icon: '🏠' },
 ] as const
 type TabId = (typeof tabs)[number]['id']
-
-function Placeholder({ text }: { text: string }) {
-  return <p className="muted placeholder">{text}</p>
-}
 
 function PushSettings() {
   const { user } = useSession()
@@ -167,7 +164,7 @@ export default function Home() {
             }}
           />
         )}
-        {tab === 'tasks' && <Placeholder text="Aufgaben folgen später." />}
+        {tab === 'tasks' && <Tasks />}
         {tab === 'costs' && <Costs />}
         {tab === 'settings' && <Settings />}
       </main>
