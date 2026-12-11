@@ -1,4 +1,4 @@
-import { onAuthStateChanged, signOut, type User } from 'firebase/auth'
+import { onAuthStateChanged, signOut, updateProfile, type User } from 'firebase/auth'
 import {
   arrayUnion,
   doc,
@@ -98,7 +98,7 @@ export async function createHousehold(user: User, name: string) {
   batch.set(doc(db, 'invites', inviteCode), { householdId: hRef.id })
   batch.set(
     doc(db, 'users', user.uid),
-    { displayName: user.displayName ?? user.email ?? 'Ich', householdId: hRef.id },
+    { displayName: nameOf(user), householdId: hRef.id },
     { merge: true },
   )
   await batch.commit()
@@ -113,7 +113,7 @@ export async function joinHousehold(user: User, rawCode: string) {
   // Der Code im eigenen Profil beweist gegenüber den Sicherheitsregeln die Einladung.
   await setDoc(
     userRef,
-    { displayName: user.displayName ?? user.email ?? 'Ich', joinCode: code },
+    { displayName: nameOf(user), joinCode: code },
     { merge: true },
   )
   await updateDoc(doc(db, 'households', householdId), { members: arrayUnion(user.uid) })
@@ -121,3 +121,11 @@ export async function joinHousehold(user: User, rawCode: string) {
 }
 
 export const logout = () => signOut(auth)
+
+export async function saveDisplayName(user: User, name: string) {
+  await updateProfile(user, { displayName: name })
+  await setDoc(doc(db, 'users', user.uid), { displayName: name }, { merge: true })
+}
+
+/** Name fürs Profil: Anzeigename aus dem Konto (auth.currentUser ist nach dem Registrieren aktueller) */
+const nameOf = (user: User) => auth.currentUser?.displayName ?? user.displayName ?? user.email ?? 'Ich'

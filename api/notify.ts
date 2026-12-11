@@ -38,6 +38,12 @@ async function verifyUser(idToken: string): Promise<string> {
   return uid
 }
 
+// Nur den Vornamen zeigen; bei einer E-Mail-Adresse den Teil vor dem @ (bis zum ersten Punkt)
+function firstName(raw: string) {
+  const base = raw.includes('@') ? raw.split('@')[0].split(/[._+-]/)[0] : raw.trim().split(/\s+/)[0]
+  return base ? base.charAt(0).toUpperCase() + base.slice(1) : 'Jemand'
+}
+
 const list = (names: string[]) => {
   const shown = names.slice(0, 6).join(', ')
   return names.length > 6 ? `${shown} und ${names.length - 6} weitere` : shown
@@ -85,7 +91,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (!members.includes(uid)) return res.status(403).end()
 
     const sender = await db.doc(`users/${uid}`).get()
-    const who = (sender.get('displayName') as string) || 'Jemand'
+    const who = firstName((sender.get('displayName') as string) ?? '')
 
     let title: string
     let body: string

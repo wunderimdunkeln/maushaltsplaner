@@ -22,7 +22,7 @@ self.addEventListener('push', (event) => {
     self.registration.showNotification(data.title ?? 'Maushaltsplaner', {
       body: data.body ?? '',
       icon: '/pwa-192.png',
-      badge: '/pwa-192.png',
+      badge: '/badge-96.png',
       data: { url: data.url ?? '/' },
     }),
   )

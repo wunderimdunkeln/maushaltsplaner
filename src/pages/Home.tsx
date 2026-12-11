@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { enablePush, pushState, registerDevice, sendTest, type PushState } from '../notifications'
-import { logout, useSession } from '../session'
+import { logout, saveDisplayName, useSession } from '../session'
 import ShoppingList from '../shopping/ShoppingList'
 
 const tabs = [
@@ -83,6 +83,30 @@ function PushSettings() {
   )
 }
 
+function NameSettings() {
+  const { user, profile } = useSession()
+  const [name, setName] = useState(profile?.displayName?.includes('@') ? '' : (profile?.displayName ?? ''))
+  const [saved, setSaved] = useState(false)
+  const dirty = name.trim() !== '' && name.trim() !== profile?.displayName
+  return (
+    <section className="card stack">
+      <h2>Dein Name</h2>
+      <p className="muted small">So erscheinst du in Benachrichtigungen.</p>
+      <input placeholder="Vorname" value={name} onChange={(e) => { setName(e.target.value); setSaved(false) }} />
+      <button
+        className="primary"
+        disabled={!dirty}
+        onClick={async () => {
+          await saveDisplayName(user!, name.trim())
+          setSaved(true)
+        }}
+      >
+        {saved ? 'Gespeichert ✓' : 'Speichern'}
+      </button>
+    </section>
+  )
+}
+
 function Settings() {
   const { household, user } = useSession()
   if (!household) return null
@@ -98,6 +122,7 @@ function Settings() {
           </>
         )}
       </section>
+      <NameSettings />
       <PushSettings />
       <section className="card stack">
         <p className="muted">Angemeldet als {user?.displayName ?? user?.email}</p>
