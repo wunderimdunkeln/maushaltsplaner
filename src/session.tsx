@@ -29,6 +29,24 @@ const SessionContext = createContext<Session>({
   household: null,
 })
 
+// Profil und Haushalt lokal zwischenspeichern, damit die App beim Öffnen sofort startet
+// und nicht erst auf die Datenbank warten muss (die Live-Daten kommen direkt danach).
+const cacheKey = (uid: string) => `mhp-session-${uid}`
+function readCache(uid: string): { profile?: Profile; household?: Household } {
+  try {
+    return JSON.parse(localStorage.getItem(cacheKey(uid)) ?? '{}')
+  } catch {
+    return {}
+  }
+}
+function writeCache(uid: string, patch: { profile?: Profile | null; household?: Household | null }) {
+  try {
+    localStorage.setItem(cacheKey(uid), JSON.stringify({ ...readCache(uid), ...patch }))
+  } catch {
+    // Speicher voll o. ä.: nicht schlimm
+  }
+}
+
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [authReady, setAuthReady] = useState(false)
@@ -47,8 +65,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   )
 
   useEffect(() => {
-    setProfile(null)
-    setProfileReady(false)
+    const cached = user ? readCache(user.uid) : {}
+    setProfile(cached.profile ?? null)
+    setProfileReady(!!cached.profile)
     if (!user) return
     return onSnapshot(
       doc(db, 'users', user.uid),
@@ -56,30 +75,37 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       (snap) => {
         // Fehlt das Profil nur im Offline-Cache, auf den Server warten (sonst erscheint kurz die Willkommensseite)
         if (!snap.exists() && snap.metadata.fromCache) return
-        setProfile(snap.exists() ? (snap.data() as Profile) : null)
+        const p = snap.exists() ? (snap.data() as Profile) : null
+        setProfile(p)
         setProfileReady(true)
+        writeCache(user.uid, { profile: p })
       },
       () => setProfileReady(true),
     )
   }, [user])
 
   const householdId = profile?.householdId
+  const uid = user?.uid
   useEffect(() => {
-    setHousehold(null)
-    setHouseholdReady(false)
+    const cached = uid ? readCache(uid).household : undefined
+    const fromCache = cached && cached.id === householdId ? cached : null
+    setHousehold(fromCache)
+    setHouseholdReady(!!fromCache)
     if (!householdId) return
     return onSnapshot(
       doc(db, 'households', householdId),
       { includeMetadataChanges: true },
       (snap) => {
         if (!snap.exists() && snap.metadata.fromCache) return
-        setHousehold(snap.exists() ? ({ id: snap.id, ...snap.data() } as Household) : null)
+        const h = snap.exists() ? ({ id: snap.id, ...snap.data() } as Household) : null
+        setHousehold(h)
         setHouseholdReady(true)
+        if (uid) writeCache(uid, { household: h })
       },
       // Kein Zugriff (z. B. Haushalt gelöscht): zurück zur Haushalts-Auswahl
       () => setHouseholdReady(true),
     )
-  }, [householdId])
+  }, [householdId, uid])
 
   const loading =
     !authReady || (!!user && !profileReady) || (!!householdId && !householdReady)
