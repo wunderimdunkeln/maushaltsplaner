@@ -2,7 +2,7 @@ import { onSnapshot, orderBy, query, where } from 'firebase/firestore'
 import { useEffect, useMemo, useState } from 'react'
 import { useSession } from '../session'
 import { addShoppingItems } from '../shopping/store'
-import { addDays, addToPlan, dayLabel, planCol, removeFromPlan, todayISO, weekStart, type PlanEntry } from './mealPlan'
+import { addDays, addToPlan, dayLabel, planCol, removeFromPlan, todayISO, weekStart, type PlanEntry } from './planStore'
 import { baseServings, scaleIngredient } from './scale'
 import type { Recipe } from './types'
 

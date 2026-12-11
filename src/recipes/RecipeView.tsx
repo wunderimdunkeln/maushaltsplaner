@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useSession } from '../session'
 import { addShoppingItems } from '../shopping/store'
-import { addDays, addToPlan, dayLabel, todayISO } from './mealPlan'
+import { addDays, addToPlan, dayLabel, todayISO } from './planStore'
 import { baseServings, formatNum, scaleIngredient } from './scale'
 import type { Recipe } from './types'
 
