@@ -123,6 +123,20 @@ button.link { border: none; background: none; color: var(--green); }
 .icon-btn { border: none; background: none; color: var(--muted); padding: 0.25rem 0.5rem; }
 .item .chips { padding: 0.25rem 0 0.25rem 2.2rem; }
 .item .cat-icon { margin-right: 0.4rem; }
+.segmented { display: flex; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.segmented button { flex: 1; border: none; border-radius: 0; background: var(--bg); padding: 0.6rem 0.5rem; }
+.segmented button + button { border-left: 1px solid var(--border); }
+.segmented button.active { background: var(--green); color: #fff; font-weight: 600; }
+.shop-bar { display: flex; align-items: center; gap: 0.5rem; }
+.shop-bar .chips { flex: 1; min-width: 0; }
+.chip.shop { border-radius: 8px; }
+.chip.shop.add { border-style: dashed; }
+.menu-label { font-size: 0.75rem; color: var(--muted); font-weight: 600; flex: none; }
+.item-menu { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 0.4rem; padding: 0.25rem 0 0.25rem 2.2rem; }
+.item .item-menu .chips { padding: 0; }
+.move-btns { display: flex; gap: 0.5rem; }
+.move-btns button { border: 1.5px solid var(--green); border-radius: 8px; background: var(--card); color: var(--green); font-weight: 600; padding: 0.45rem 1rem; }
+.item-menu .danger-btn { padding: 0.25rem 0; }
 textarea {
   width: 100%;
   padding: 0.75rem;
