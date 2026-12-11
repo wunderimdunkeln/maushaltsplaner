@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { enablePush, pushState, registerDevice, sendTest, type PushState } from '../notifications'
 import { logout, saveDisplayName, useSession } from '../session'
+import TabIcon from '../components/TabIcon'
 import Costs from '../costs/Costs'
 import ShoppingList from '../shopping/ShoppingList'
 import Recipes from '../recipes/Recipes'
@@ -174,7 +175,7 @@ export default function Home() {
       <nav className="tabbar">
         {tabs.map((t) => (
           <button key={t.id} className={t.id === tab ? 'active' : ''} onClick={() => setTab(t.id)}>
-            <span className="icon">{t.icon}</span>
+            <span className="icon"><TabIcon id={t.id} /></span>
             {t.label}
           </button>
         ))}
