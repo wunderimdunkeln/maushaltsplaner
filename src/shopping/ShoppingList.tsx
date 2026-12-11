@@ -264,17 +264,18 @@ export default function ShoppingList() {
           </button>
         )}
         {editing === item.id && (
-          <div className="chips">
+          <div className="item-menu">
             {mode === 'route' && (
               <>
-                <button className="chip" onClick={() => move(item, -1)}>
-                  ⬆️ Früher
-                </button>
-                <button className="chip" onClick={() => move(item, 1)}>
-                  ⬇️ Später
-                </button>
+                <div className="menu-label">Position in „{shop.name}“</div>
+                <div className="move-btns">
+                  <button onClick={() => move(item, -1)}>▲ Früher</button>
+                  <button onClick={() => move(item, 1)}>▼ Später</button>
+                </div>
               </>
             )}
+            <div className="menu-label">Kategorie</div>
+            <div className="chips">
             {CATEGORIES.map((c) => (
               <button
                 key={c.id}
@@ -284,8 +285,9 @@ export default function ShoppingList() {
                 {c.icon} {c.label}
               </button>
             ))}
-            <button className="chip danger" onClick={() => remove(item)}>
-              🗑️ Entfernen
+            </div>
+            <button className="link small danger-btn" onClick={() => remove(item)}>
+              🗑️ Von der Liste entfernen
             </button>
           </div>
         )}
@@ -318,24 +320,30 @@ export default function ShoppingList() {
       )}
       {hint && <p className="muted small">{hint}</p>}
 
-      <div className="chips scroll shop-bar">
-        {shopList.map((s) => (
-          <button
-            key={s.id}
-            className={mode === 'route' && s.id === shop.id ? 'chip active' : 'chip'}
-            onClick={() => chooseShop(s.id)}
-          >
-            🛒 {s.name}
-            {mode === 'route' && s.id === shop.id ? ' ▾' : ''}
-          </button>
-        ))}
-        <button className={mode === 'category' ? 'chip active' : 'chip'} onClick={chooseCategories}>
-          🗂️ Kategorien
+      <div className="segmented" role="tablist" aria-label="Sortierung">
+        <button className={mode === 'route' ? 'active' : ''} onClick={() => mode !== 'route' && chooseShop(shop.id)}>
+          🛒 Nach Laufweg
         </button>
-        <button className="chip" onClick={addShop} aria-label="Laden hinzufügen">
-          ＋ Laden
+        <button className={mode === 'category' ? 'active' : ''} onClick={chooseCategories}>
+          🗂️ Nach Kategorie
         </button>
       </div>
+      {mode === 'route' && (
+        <div className="shop-bar">
+          <span className="menu-label">Supermarkt:</span>
+          <div className="chips scroll">
+            {shopList.map((s) => (
+              <button key={s.id} className={s.id === shop.id ? 'chip shop active' : 'chip shop'} onClick={() => chooseShop(s.id)}>
+                {s.name}
+                {s.id === shop.id ? ' ▾' : ''}
+              </button>
+            ))}
+            <button className="chip shop add" onClick={addShop} aria-label="Laden hinzufügen">
+              ＋ Laden
+            </button>
+          </div>
+        </div>
+      )}
       {shopMenu && mode === 'route' && (
         <div className="chips">
           <button className="chip" onClick={renameShop}>
