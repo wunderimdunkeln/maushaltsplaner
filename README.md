@@ -1,4 +1,4 @@
-# Hausplaner
+# Maushaltsplaner
 
 Gemeinsame Haushalts-App für zwei: Einkaufsliste, Rezepte, Aufgaben und Kostenteilung.
 Läuft als installierbare Web-App (PWA) auf iPhone und Android, Daten liegen in Firebase (kostenloser Spark-Tarif).

@@ -9,8 +9,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Hausplaner',
-        short_name: 'Hausplaner',
+        name: 'Maushaltsplaner',
+        short_name: 'Maushaltsplaner',
         description: 'Einkaufsliste, Rezepte, Aufgaben und Kosten für euren Haushalt',
         lang: 'de',
         theme_color: '#2f7d5b',

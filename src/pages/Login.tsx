@@ -56,7 +56,7 @@ export default function Login() {
   return (
     <main className="center">
       <img src="/pwa-192.png" alt="" width={80} height={80} />
-      <h1>Hausplaner</h1>
+      <h1>Maushaltsplaner</h1>
       <form className="card stack" onSubmit={submit}>
         {mode === 'register' && (
           <input placeholder="Dein Name" value={name} onChange={(e) => setName(e.target.value)} />

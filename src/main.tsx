@@ -17,7 +17,7 @@ if (isConfigured) {
 } else {
   root.render(
     <main className="center">
-      <h1>Hausplaner</h1>
+      <h1>Maushaltsplaner</h1>
       <p className="muted">Firebase ist noch nicht eingerichtet (src/firebaseConfig.ts).</p>
     </main>,
   )
