@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { shrinkImage } from './images'
 import { DEFAULT_CATEGORIES, type RecipeDraft } from './types'
 
 type Props = {
@@ -17,11 +18,29 @@ export default function RecipeEditor({ initial, allCategories, onSave, onCancel,
   const [steps, setSteps] = useState(initial.steps.join('\n'))
   const [newCat, setNewCat] = useState('')
   const [busy, setBusy] = useState(false)
+  const [photoBusy, setPhotoBusy] = useState(false)
+  const photoInput = useRef<HTMLInputElement>(null)
+  const isPhoto = d.imageUrl.startsWith('data:')
   const set = <K extends keyof RecipeDraft>(k: K, v: RecipeDraft[K]) => setD({ ...d, [k]: v })
 
   const cats = Array.from(new Set([...DEFAULT_CATEGORIES, ...allCategories, ...d.categories]))
   const toggleCat = (c: string) =>
     set('categories', d.categories.includes(c) ? d.categories.filter((x) => x !== c) : [...d.categories, c])
+
+  async function pickPhoto(file: File | undefined) {
+    if (!file) return
+    setPhotoBusy(true)
+    try {
+      setD((prev) => ({ ...prev, imageUrl: '' }))
+      const url = await shrinkImage(file)
+      setD((prev) => ({ ...prev, imageUrl: url }))
+    } catch {
+      alert('Das Foto konnte nicht geladen werden.')
+    } finally {
+      setPhotoBusy(false)
+      if (photoInput.current) photoInput.current.value = ''
+    }
+  }
 
   async function save() {
     setBusy(true)
@@ -39,10 +58,23 @@ export default function RecipeEditor({ initial, allCategories, onSave, onCancel,
         Titel
         <input value={d.title} onChange={(e) => set('title', e.target.value)} placeholder="z. B. Spaghetti Carbonara" />
       </label>
-      <label className="field">
-        Bild-Link (optional)
-        <input value={d.imageUrl} onChange={(e) => set('imageUrl', e.target.value)} placeholder="https://…" />
-      </label>
+      <div className="field">
+        Bild (optional)
+        <input ref={photoInput} type="file" accept="image/*" hidden onChange={(e) => pickPhoto(e.target.files?.[0])} />
+        <div className="add-row inline">
+          <button type="button" disabled={photoBusy} onClick={() => photoInput.current?.click()}>
+            {photoBusy ? '…' : d.imageUrl ? '📷 Anderes Foto' : '📷 Foto wählen'}
+          </button>
+          {d.imageUrl && (
+            <button type="button" onClick={() => set('imageUrl', '')}>
+              Entfernen
+            </button>
+          )}
+        </div>
+        {!isPhoto && (
+          <input value={d.imageUrl} onChange={(e) => set('imageUrl', e.target.value)} placeholder="oder Bild-Link: https://…" />
+        )}
+      </div>
       <div className="row2">
         <label className="field">
           Portionen

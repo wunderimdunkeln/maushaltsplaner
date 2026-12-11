@@ -156,3 +156,15 @@ textarea {
 .ingredients .box { width: 1.3rem; height: 1.3rem; flex: none; border-radius: 6px; border: 2px solid var(--green); display: flex; align-items: center; justify-content: center; font-size: 0.8rem; color: #fff; }
 .ingredients li:not(.off) .box { background: var(--green); }
 .steps { margin: 0; padding-left: 1.3rem; display: flex; flex-direction: column; gap: 0.6rem; line-height: 1.45; }
+
+/* Rezept-Import */
+.hint { margin: 0; padding: 0.6rem 0.8rem; border-radius: 10px; background: color-mix(in srgb, var(--green) 12%, transparent); }
+.progress { height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; }
+.progress > div { height: 100%; background: var(--green); transition: width 0.3s; }
+button.link.small { align-self: flex-start; padding: 0; }
+.help-list { margin: 0; padding-left: 1.1rem; display: flex; flex-direction: column; gap: 0.35rem; }
+.bulk-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.bulk-list label { display: flex; align-items: center; gap: 0.6rem; }
+.bulk-list input { width: auto; flex: none; margin: 0; }
+.bulk-list label > span:last-child { flex: 1; }
+.bulk-list img, .bulk-list .noimg { width: 48px; height: 48px; border-radius: 8px; object-fit: cover; flex: none; background: var(--bg); display: flex; align-items: center; justify-content: center; }

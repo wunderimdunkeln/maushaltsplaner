@@ -3,6 +3,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { db } from '../firebase'
 import { useSession } from '../session'
 import { deleteRecipe, importFromUrl, saveRecipe } from './api'
+import AddRecipe from './AddRecipe'
+import BulkImport from './BulkImport'
 import RecipeEditor from './RecipeEditor'
 import RecipeView from './RecipeView'
 import { emptyDraft, type Recipe, type RecipeDraft } from './types'
@@ -10,10 +12,13 @@ import { emptyDraft, type Recipe, type RecipeDraft } from './types'
 type View =
   | { mode: 'list' }
   | { mode: 'add' }
+  | { mode: 'bulk'; drafts: RecipeDraft[] }
   | { mode: 'view'; id: string }
   | { mode: 'edit'; id?: string; draft: RecipeDraft }
 
-export default function Recipes({ sharedUrl, onSharedHandled }: { sharedUrl?: string; onSharedHandled?: () => void }) {
+type Props = { sharedUrl?: string; sharedText?: string; onSharedHandled?: () => void }
+
+export default function Recipes({ sharedUrl, sharedText, onSharedHandled }: Props) {
   const { household, profile, user } = useSession()
   const hid = household!.id
   const [recipes, setRecipes] = useState<Recipe[]>([])
@@ -23,6 +28,8 @@ export default function Recipes({ sharedUrl, onSharedHandled }: { sharedUrl?: st
   const [url, setUrl] = useState('')
   const [importing, setImporting] = useState(false)
   const [error, setError] = useState('')
+  const [hint, setHint] = useState('')
+  const [pastedText, setPastedText] = useState('')
 
   useEffect(
     () =>
@@ -59,6 +66,15 @@ export default function Recipes({ sharedUrl, onSharedHandled }: { sharedUrl?: st
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sharedUrl])
 
+  // Über "Teilen" geschickter Rezepttext ohne Link (z. B. aus einer anderen Rezept-App)
+  useEffect(() => {
+    if (!sharedText) return
+    onSharedHandled?.()
+    setPastedText(sharedText)
+    setView({ mode: 'add' })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sharedText])
+
   const allCategories = useMemo(() => Array.from(new Set(recipes.flatMap((r) => r.categories))).sort(), [recipes])
   const shown = recipes.filter(
     (r) =>
@@ -69,7 +85,7 @@ export default function Recipes({ sharedUrl, onSharedHandled }: { sharedUrl?: st
   )
 
   const back = (
-    <button className="link back" onClick={() => { setView({ mode: 'list' }); setError('') }}>
+    <button className="link back" onClick={() => { setView({ mode: 'list' }); setError(''); setHint('') }}>
       ‹ Alle Rezepte
     </button>
   )
@@ -91,6 +107,7 @@ export default function Recipes({ sharedUrl, onSharedHandled }: { sharedUrl?: st
       <div className="stack">
         {back}
         {error && <p className="error">{error}</p>}
+        {hint && <p className="hint small">{hint}</p>}
         <RecipeEditor
           key={view.id ?? 'new'}
           initial={view.draft}
@@ -99,6 +116,7 @@ export default function Recipes({ sharedUrl, onSharedHandled }: { sharedUrl?: st
           onSave={async (draft) => {
             const id = await saveRecipe(hid, draft, view.id, profile?.displayName ?? user?.email ?? '')
             setError('')
+            setHint('')
             setView({ mode: 'view', id })
           }}
           onDelete={
@@ -110,6 +128,26 @@ export default function Recipes({ sharedUrl, onSharedHandled }: { sharedUrl?: st
                 }
               : undefined
           }
+        />
+      </div>
+    )
+  }
+
+  if (view.mode === 'bulk') {
+    return (
+      <div className="stack">
+        {back}
+        <BulkImport
+          drafts={view.drafts}
+          existingTitles={recipes.map((r) => r.title)}
+          onImport={async (drafts, onProgress) => {
+            const by = profile?.displayName ?? user?.email ?? ''
+            for (let i = 0; i < drafts.length; i++) {
+              await saveRecipe(hid, drafts[i], undefined, by)
+              onProgress(i + 1)
+            }
+          }}
+          onDone={() => setView({ mode: 'list' })}
         />
       </div>
     )
@@ -137,7 +175,21 @@ export default function Recipes({ sharedUrl, onSharedHandled }: { sharedUrl?: st
           {importing && <p className="muted small">Rezept wird gelesen …</p>}
           {error && <p className="error">{error}</p>}
         </section>
-        <button onClick={() => setView({ mode: 'edit', draft: emptyDraft() })}>✏️ Selbst eingeben</button>
+        <AddRecipe
+          key={pastedText}
+          initialText={pastedText}
+          onDraft={(draft, h) => {
+            setError('')
+            setHint(h ?? '')
+            setPastedText('')
+            setView({ mode: 'edit', draft })
+          }}
+          onMany={(drafts) => {
+            setPastedText('')
+            setView({ mode: 'bulk', drafts })
+          }}
+        />
+        <button onClick={() => { setHint(''); setView({ mode: 'edit', draft: emptyDraft() }) }}>✏️ Selbst eingeben</button>
       </div>
     )
   }
@@ -165,7 +217,7 @@ export default function Recipes({ sharedUrl, onSharedHandled }: { sharedUrl?: st
       )}
       {recipes.length === 0 && (
         <p className="muted placeholder">
-          Noch keine Rezepte. Tippe auf <b>+</b>, um eins per Link zu importieren.
+          Noch keine Rezepte. Tippe auf <b>+</b>, um eins per Link, Screenshot oder aus einer anderen App zu importieren.
         </p>
       )}
       <div className="recipe-grid">
