@@ -1,4 +1,6 @@
+import { doc, getDoc, setDoc } from 'firebase/firestore'
 import { lazy, Suspense, useEffect, useState } from 'react'
+import { db } from '../firebase'
 import { enablePush, pushState, registerDevice, sendTest, type PushState } from '../notifications'
 import { logout, saveDisplayName, useSession } from '../session'
 import TabIcon from '../components/TabIcon'
@@ -34,6 +36,31 @@ function readTabFromHash(): TabId {
   return found ?? 'shopping'
 }
 
+// Morgendliche Erinnerung an fällige Aufgaben (Einstellung pro Person in users/{uid}.taskReminders)
+function TaskReminderToggle({ uid }: { uid: string }) {
+  const [on, setOn] = useState<boolean | null>(null)
+  useEffect(() => {
+    getDoc(doc(db, 'users', uid))
+      .then((d) => setOn(d.get('taskReminders') !== false))
+      .catch(() => setOn(true))
+  }, [uid])
+  if (on === null) return null
+  return (
+    <label style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', textAlign: 'left' }}>
+      <input
+        type="checkbox"
+        style={{ width: 'auto' }}
+        checked={on}
+        onChange={(e) => {
+          setOn(e.target.checked)
+          setDoc(doc(db, 'users', uid), { taskReminders: e.target.checked }, { merge: true }).catch(() => {})
+        }}
+      />
+      <span>Morgens an fällige Aufgaben erinnern</span>
+    </label>
+  )
+}
+
 function PushSettings() {
   const { user } = useSession()
   const { partnerName } = useMembers()
@@ -63,6 +90,7 @@ function PushSettings() {
       {state === 'on' && (
         <>
           <p className="muted">Aktiv. Du erfährst, wenn etwas auf die Einkaufsliste kommt oder abgehakt wird.</p>
+          <TaskReminderToggle uid={user!.uid} />
           <button
             disabled={busy}
             onClick={async () => {
