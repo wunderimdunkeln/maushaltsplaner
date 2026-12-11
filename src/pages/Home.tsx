@@ -4,6 +4,7 @@ import { db } from '../firebase'
 import { enablePush, pushState, registerDevice, sendTest, type PushState } from '../notifications'
 import { logout, saveDisplayName, useSession } from '../session'
 import TabIcon from '../components/TabIcon'
+import { useChangeCounts, type CountedTab } from '../changeCounts'
 import { applyUpdate, checkForUpdate, fetchNewChanges, useUpdateState, type ChangelogEntry } from '../update'
 import ShoppingList from '../shopping/ShoppingList'
 import { useMembers, useSyncMyName } from '../members'
@@ -323,6 +324,8 @@ export default function Home() {
   }
   const update = useUpdateState()
   const updateAvailable = update === 'available'
+  const { household } = useSession()
+  const changeCounts = useChangeCounts(user?.uid, household?.id, tab)
   const current = tabs.find((t) => t.id === tab)!
   return (
     <div className="app">
@@ -345,6 +348,11 @@ export default function Home() {
             <span className="icon">
               <TabIcon id={t.id} />
               {t.id === 'settings' && updateAvailable && <span className="badge-alert" aria-label="Update verfügbar">!</span>}
+              {t.id !== 'settings' && t.id !== tab && changeCounts[t.id as CountedTab] > 0 && (
+                <span className="badge-count" aria-label={`${changeCounts[t.id as CountedTab]} Änderungen`}>
+                  {changeCounts[t.id as CountedTab] > 9 ? '9+' : changeCounts[t.id as CountedTab]}
+                </span>
+              )}
             </span>
             {t.label}
           </button>
