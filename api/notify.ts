@@ -22,6 +22,73 @@ const list = (names: string[]) => {
   const shown = names.slice(0, 6).join(', ')
   return names.length > 6 ? `${shown} und ${names.length - 6} weitere` : shown
 }
+const euro = (cents: number) =>
+  new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format((Number(cents) || 0) / 100)
+const cut = (s: unknown, n = 60) => (typeof s === 'string' ? s.trim().slice(0, n) : '')
+
+type CostEvent = {
+  type: 'added' | 'edited' | 'deleted' | 'settled' | 'imported'
+  title?: string
+  amount?: number
+  share?: number
+  fromSender?: boolean
+  count?: number
+  group?: string
+}
+
+/** Text für Kosten-Änderungen, aus Sicht der Person, die die Nachricht bekommt */
+function costsMessage(who: string, events: CostEvent[]): { title: string; body: string } | null {
+  const ev = events.filter((e) => e && typeof e.type === 'string').slice(0, 50)
+  if (ev.length === 0) return null
+  const inGroup = (e: CostEvent) => (cut(e.group, 40) ? ` (${cut(e.group, 40)})` : '')
+  const line = (e: CostEvent): string => {
+    switch (e.type) {
+      case 'added':
+        return `${cut(e.title)}: ${euro(e.amount ?? 0)}${e.share ? `, dein Anteil ${euro(e.share)}` : ''}${inGroup(e)}`
+      case 'edited':
+        return `Geändert: ${cut(e.title)}, jetzt ${euro(e.amount ?? 0)}${e.share ? `, dein Anteil ${euro(e.share)}` : ''}`
+      case 'deleted':
+        return `Gelöscht: ${cut(e.title)} (${euro(e.amount ?? 0)})`
+      case 'settled':
+        return e.fromSender
+          ? `${who} hat dir ${euro(e.amount ?? 0)} gezahlt${inGroup(e)}`
+          : `Deine Zahlung über ${euro(e.amount ?? 0)} wurde eingetragen${inGroup(e)}`
+      case 'imported':
+        return `${e.count ?? 0} Einträge aus Splitwise importiert${inGroup(e)}`
+      default:
+        return ''
+    }
+  }
+  if (ev.length === 1) {
+    const e = ev[0]
+    const title =
+      e.type === 'added'
+        ? `${who} hat eine Ausgabe eingetragen`
+        : e.type === 'edited'
+          ? `${who} hat eine Ausgabe geändert`
+          : e.type === 'deleted'
+            ? `${who} hat eine Ausgabe gelöscht`
+            : e.type === 'settled'
+              ? e.fromSender
+                ? `${who} hat ausgeglichen 💶`
+                : `${who} hat deine Zahlung eingetragen`
+              : `${who} hat Ausgaben importiert`
+    const body =
+      e.type === 'settled'
+        ? e.fromSender
+          ? `${euro(e.amount ?? 0)} an dich${inGroup(e)}`
+          : `${euro(e.amount ?? 0)}${inGroup(e)}`
+        : line(e).replace(/^(Geändert|Gelöscht): /, '')
+    return { title, body }
+  }
+  const added = ev.filter((e) => e.type === 'added').length
+  const title =
+    added === ev.length ? `${who} hat ${added} Ausgaben eingetragen` : `${who} hat die Kosten aktualisiert`
+  const lines = ev.map(line).filter(Boolean)
+  const body = lines.slice(0, 5).join('\n') + (lines.length > 5 ? `\n… und ${lines.length - 5} weitere` : '')
+  return { title, body }
+}
+
 const count = (n: number) => (n === 1 ? '1 Artikel' : `${n} Artikel`)
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -30,10 +97,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     await loadAdmin()
     const uid = await verifyUser(req.headers.authorization)
 
-    const { householdId, added = [], checked = [], test = false } = req.body as {
+    const { householdId, added = [], checked = [], costs = [], test = false } = req.body as {
       householdId: string
       added?: string[]
       checked?: string[]
+      costs?: CostEvent[]
       test?: boolean
     }
     const db = getFirestore()
@@ -57,7 +125,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const clean = (a: unknown[]) => a.filter((x): x is string => typeof x === 'string').map((s) => s.slice(0, 80)).slice(0, 50)
     const addedNames = clean(added)
     const checkedNames = clean(checked)
-    if (!householdId || (addedNames.length === 0 && checkedNames.length === 0)) return res.status(204).end()
+    const costEvents = Array.isArray(costs) ? costs : []
+    if (!householdId || (addedNames.length === 0 && checkedNames.length === 0 && costEvents.length === 0))
+      return res.status(204).end()
 
     const household = await db.doc(`households/${householdId}`).get()
     const members: string[] = household.get('members') ?? []
@@ -68,7 +138,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     let title: string
     let body: string
-    if (addedNames.length && checkedNames.length) {
+    let url = '/'
+    const costsMsg = costsMessage(who, costEvents)
+    if (costsMsg) {
+      ;({ title, body } = costsMsg)
+      url = '/#kosten'
+    } else if (addedNames.length && checkedNames.length) {
       title = `${who} hat die Einkaufsliste aktualisiert`
       body = `Neu: ${list(addedNames)}\nAbgehakt: ${list(checkedNames)}`
     } else if (addedNames.length) {
@@ -90,7 +165,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     const result = await getMessaging().sendEachForMulticast({
       tokens: targets.map((t) => t.token),
-      data: { title, body, url: '/' },
+      data: { title, body, url },
       webpush: { headers: { Urgency: 'high', TTL: '86400' } },
     })
 

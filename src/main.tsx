@@ -2,14 +2,9 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import { isConfigured } from './firebaseConfig'
+import { initUpdates } from './update'
 
-// Liegt beim Start eine neue Version bereit, sie gleich jetzt übernehmen (einmal kurz neu laden).
-// Während die App läuft, wird dagegen nie neu geladen.
-navigator.serviceWorker?.getRegistration().then((reg) => {
-  if (!reg?.waiting || !navigator.serviceWorker.controller) return
-  navigator.serviceWorker.addEventListener('controllerchange', () => window.location.reload(), { once: true })
-  reg.waiting.postMessage({ type: 'SKIP_WAITING' })
-})
+initUpdates()
 
 const root = createRoot(document.getElementById('root')!)
 
