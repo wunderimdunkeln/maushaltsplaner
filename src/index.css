@@ -101,7 +101,8 @@ button.link { border: none; background: none; color: var(--green); }
   align-items: center;
   gap: 0.15rem;
 }
-.tabbar .icon { font-size: 1.3rem; }
+.tabbar .icon { display: flex; height: 24px; }
+.tabbar button.active .icon svg { stroke-width: 2.4; }
 .tabbar button.active { color: var(--green); font-weight: 600; }
 .small { font-size: 0.85rem; }
 .add-row { display: flex; gap: 0.5rem; position: sticky; top: calc(env(safe-area-inset-top) + 3.2rem); z-index: 1; }
