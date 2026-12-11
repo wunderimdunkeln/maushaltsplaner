@@ -1,19 +1,33 @@
 import { useMemo, useState } from 'react'
 import GroupForm from './GroupForm'
+import SplitwiseImport from './SplitwiseImport'
 import { balances, formatEuro, groupIdOf, settleUp, type Expense, type ExpenseGroup } from './money'
 
 type Props = {
+  hid: string
   groups: ExpenseGroup[]
+  defaultGroup?: string | null
+  onReorder: (ids: string[]) => Promise<void>
   expenses: Expense[]
   members: string[]
   me: string
   nameOf: (uid: string) => string
   onOpen: (id: string) => void
-  onCreate: (name: string, icon: string) => Promise<void>
+  onCreate: (name: string, icon: string, makeDefault: boolean) => Promise<void>
 }
 
-export default function GroupsOverview({ groups, expenses, members, me, nameOf, onOpen, onCreate }: Props) {
+export default function GroupsOverview({ hid, groups, defaultGroup, onReorder, expenses, members, me, nameOf, onOpen, onCreate }: Props) {
   const [creating, setCreating] = useState(false)
+  const [importing, setImporting] = useState(false)
+  const [sorting, setSorting] = useState(false)
+
+  function move(index: number, delta: number) {
+    const ids = groups.map((g) => g.id)
+    const j = index + delta
+    if (j < 0 || j >= ids.length) return
+    ;[ids[index], ids[j]] = [ids[j], ids[index]]
+    onReorder(ids).catch(() => {})
+  }
 
   const total = useMemo(() => settleUp(balances(expenses, members)), [expenses, members])
   const perGroup = useMemo(
@@ -27,6 +41,22 @@ export default function GroupsOverview({ groups, expenses, members, me, nameOf, 
     [groups, expenses, members, me],
   )
 
+  if (importing)
+    return (
+      <SplitwiseImport
+        hid={hid}
+        me={me}
+        members={members}
+        nameOf={nameOf}
+        groups={groups}
+        existing={expenses}
+        onDone={(id) => {
+          setImporting(false)
+          onOpen(id)
+        }}
+        onCancel={() => setImporting(false)}
+      />
+    )
   if (creating) return <GroupForm onSave={onCreate} onCancel={() => setCreating(false)} />
 
   return (
@@ -57,15 +87,33 @@ export default function GroupsOverview({ groups, expenses, members, me, nameOf, 
       </section>
 
       <ul className="list card">
-        {perGroup.map(({ group, count, mine, spent }) => (
-          <li key={group.id} className="item expense" onClick={() => onOpen(group.id)}>
+        {perGroup.map(({ group, count, mine, spent }, index) => (
+          <li key={group.id} className="item expense" onClick={() => !sorting && onOpen(group.id)}>
             <span className="exp-icon">{group.icon}</span>
             <span className="exp-main">
-              <span>{group.name}</span>
+              <span>
+                {group.name}
+                {defaultGroup === group.id && <span className="muted small"> · ⭐ Standard</span>}
+              </span>
               <span className="muted small">
                 {count === 0 ? 'Noch keine Ausgaben' : `${count} ${count === 1 ? 'Ausgabe' : 'Ausgaben'} · ${formatEuro(spent)}`}
               </span>
             </span>
+            {sorting ? (
+              <span className="sort-btns">
+                <button className="icon-btn" aria-label="Nach oben" disabled={index === 0} onClick={() => move(index, -1)}>
+                  ▲
+                </button>
+                <button
+                  className="icon-btn"
+                  aria-label="Nach unten"
+                  disabled={index === perGroup.length - 1}
+                  onClick={() => move(index, 1)}
+                >
+                  ▼
+                </button>
+              </span>
+            ) : (
             <span className={`exp-delta small ${mine > 0 ? 'get' : mine < 0 ? 'owe' : 'muted'}`}>
               {mine > 0 ? (
                 <>
@@ -83,11 +131,20 @@ export default function GroupsOverview({ groups, expenses, members, me, nameOf, 
                 'ausgeglichen'
               )}
             </span>
+            )}
           </li>
         ))}
       </ul>
 
-      <button onClick={() => setCreating(true)}>+ Neue Gruppe</button>
+      {perGroup.length > 1 && (
+        <button className="link small" onClick={() => setSorting(!sorting)}>
+          {sorting ? '✓ Fertig' : '↕ Reihenfolge ändern'}
+        </button>
+      )}
+      {!sorting && <button onClick={() => setCreating(true)}>+ Neue Gruppe</button>}
+      <button className="link small" onClick={() => setImporting(true)}>
+        📥 Aus Splitwise importieren
+      </button>
     </div>
   )
 }

@@ -119,6 +119,7 @@ export const categoryOf = (id?: string) => CATEGORIES.find((c) => c.id === id) ?
 export function guessCategory(title: string): CategoryId {
   const t = title.toLowerCase()
   const rules: [CategoryId, RegExp][] = [
+    ['household', /ikea|haushalt|putz|baumarkt|möbel|obi|hornbach|jysk|lampe|teppich|matratze/],
     ['groceries', /rewe|edeka|aldi|lidl|penny|netto|kaufland|einkauf|supermarkt|bäcker|markt|dm\b|rossmann/],
     ['rent', /miete|strom|gas|wasser|internet|nebenkosten|gez|rundfunk|versicherung|handy/],
     ['restaurant', /restaurant|essen|pizza|sushi|döner|lieferando|café|cafe|bar\b|kneipe|burger/],
@@ -126,7 +127,6 @@ export function guessCategory(title: string): CategoryId {
     ['travel', /urlaub|hotel|flug|airbnb|ferien|reise/],
     ['leisure', /kino|konzert|netflix|spotify|disney|museum|sport|eintritt/],
     ['gifts', /geschenk|geburtstag/],
-    ['household', /ikea|haushalt|putz|baumarkt|möbel|obi|hornbach/],
   ]
   return rules.find(([, re]) => re.test(t))?.[0] ?? 'other'
 }
