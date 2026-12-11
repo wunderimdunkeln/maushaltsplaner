@@ -2,6 +2,7 @@ import { collection, doc, serverTimestamp, writeBatch } from 'firebase/firestore
 import { useMemo, useState, type ChangeEvent } from 'react'
 import { db } from '../firebase'
 import { balances, formatEuro, settleUp, type Expense, type ExpenseGroup } from './money'
+import { noteCost } from './notify'
 import { parseSplitwise, type SplitwiseFile } from './splitwise'
 
 type Props = {
@@ -137,6 +138,11 @@ export default function SplitwiseImport({ hid, me, members, nameOf, groups, exis
           b.set(doc(col), { ...e, groupId, importedFrom: 'splitwise', createdAt: serverTimestamp() })
         await b.commit()
       }
+      noteCost(hid, {
+        type: 'imported',
+        count: fresh.length,
+        group: target === NEW ? groupName.trim() || 'Aus Splitwise' : (groups.find((g) => g.id === target)?.name ?? ''),
+      })
       onDone(groupId)
     } catch (err) {
       setError(`Import fehlgeschlagen: ${err instanceof Error ? err.message : String(err)}`)

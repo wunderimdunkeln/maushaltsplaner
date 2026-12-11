@@ -89,7 +89,7 @@ function PushSettings() {
       <h2>Benachrichtigungen</h2>
       {state === 'on' && (
         <>
-          <p className="muted">Aktiv. Du erfährst, wenn etwas auf die Einkaufsliste kommt oder abgehakt wird.</p>
+          <p className="muted">Aktiv. Du erfährst, wenn sich etwas auf der Einkaufsliste tut, eine Aufgabe fällig ist oder neue Ausgaben eingetragen werden.</p>
           <TaskReminderToggle uid={user!.uid} />
           <button
             disabled={busy}
@@ -113,7 +113,7 @@ function PushSettings() {
       {info && <p className="small">{info}</p>}
       {state === 'off' && (
         <>
-          <p className="muted">Bekomme eine Nachricht, wenn {partnerName ?? 'die andere Person'} etwas hinzufügt oder abhakt.</p>
+          <p className="muted">Bekomme eine Nachricht, wenn {partnerName ?? 'die andere Person'} etwas auf die Einkaufsliste setzt, abhakt oder eine Ausgabe einträgt.</p>
           <button className="primary" disabled={busy} onClick={enable}>
             Benachrichtigungen aktivieren
           </button>

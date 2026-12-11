@@ -32,6 +32,7 @@ import {
 } from './money'
 import GroupForm from './GroupForm'
 import GroupsOverview from './GroupsOverview'
+import { noteCost } from './notify'
 
 type CostsSettings = {
   order?: string[]
@@ -125,13 +126,37 @@ export default function Costs() {
 
   const col = collection(db, 'households', hid, 'expenses')
 
+  const partnerShare = (shares: Record<string, number>) =>
+    members.filter((m) => m !== me).reduce((sum, m) => sum + (shares[m] ?? 0), 0)
+
+  function notify(e: Pick<Expense, 'kind' | 'title' | 'amount' | 'paidBy' | 'shares'>, type: 'added' | 'edited' | 'deleted') {
+    const groupName = group?.name ?? ''
+    if (e.kind === 'settlement') {
+      if (type === 'added') noteCost(hid, { type: 'settled', amount: e.amount, fromSender: e.paidBy === me, group: groupName })
+      return
+    }
+    noteCost(hid, { type, title: e.title, amount: e.amount, share: partnerShare(e.shares), group: groupName })
+  }
+
   async function saveExpense(draft: ExpenseDraft, id?: string) {
+    if (id) {
+      const before = allExpenses.find((e) => e.id === id)
+      const changed =
+        !before ||
+        before.amount !== draft.amount ||
+        before.title !== draft.title ||
+        before.paidBy !== draft.paidBy ||
+        JSON.stringify(before.shares) !== JSON.stringify(draft.shares)
+      if (changed) notify(draft, 'edited')
+    } else notify(draft, 'added')
     if (id) await updateDoc(doc(col, id), { ...draft, updatedAt: serverTimestamp() })
     else await addDoc(col, { ...draft, groupId: group?.id ?? GENERAL_GROUP.id, createdAt: serverTimestamp() })
     setView({ type: 'list' })
   }
 
   async function remove(id: string) {
+    const before = allExpenses.find((e) => e.id === id)
+    if (before && before.kind === 'expense') notify(before, 'deleted')
     await deleteDoc(doc(col, id))
     setView({ type: 'list' })
   }
