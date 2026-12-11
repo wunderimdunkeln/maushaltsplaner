@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { enablePush, pushState, registerDevice, type PushState } from '../notifications'
 import { logout, useSession } from '../session'
 import ShoppingList from '../shopping/ShoppingList'
 
@@ -13,6 +14,47 @@ type TabId = (typeof tabs)[number]['id']
 
 function Placeholder({ text }: { text: string }) {
   return <p className="muted placeholder">{text}</p>
+}
+
+function PushSettings() {
+  const { user } = useSession()
+  const [state, setState] = useState<PushState | null>(null)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    pushState().then(setState)
+  }, [])
+
+  async function enable() {
+    setBusy(true)
+    try {
+      await enablePush(user!.uid)
+    } finally {
+      setState(await pushState())
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="card stack">
+      <h2>Benachrichtigungen</h2>
+      {state === 'on' && <p className="muted">Aktiv. Du erfährst, wenn etwas auf die Einkaufsliste kommt oder abgehakt wird.</p>}
+      {state === 'off' && (
+        <>
+          <p className="muted">Bekomme eine Nachricht, wenn dein Partner etwas hinzufügt oder abhakt.</p>
+          <button className="primary" disabled={busy} onClick={enable}>
+            Benachrichtigungen aktivieren
+          </button>
+        </>
+      )}
+      {state === 'denied' && (
+        <p className="muted">Benachrichtigungen sind blockiert. Du kannst sie in den Einstellungen des Handys für diese App erlauben.</p>
+      )}
+      {state === 'not-installed' && (
+        <p className="muted">Auf dem iPhone funktionieren Benachrichtigungen nur, wenn die App über "Zum Home-Bildschirm" installiert ist und von dort geöffnet wird.</p>
+      )}
+      {state === 'unsupported' && <p className="muted">Dieser Browser unterstützt keine Benachrichtigungen.</p>}
+    </section>
+  )
 }
 
 function Settings() {
@@ -30,6 +72,7 @@ function Settings() {
           </>
         )}
       </section>
+      <PushSettings />
       <section className="card stack">
         <p className="muted">Angemeldet als {user?.displayName ?? user?.email}</p>
         <button onClick={logout}>Abmelden</button>
@@ -40,6 +83,14 @@ function Settings() {
 
 export default function Home() {
   const [tab, setTab] = useState<TabId>('shopping')
+  const { user } = useSession()
+  // Geräte-Token aktuell halten, wenn Benachrichtigungen schon erlaubt sind
+  useEffect(() => {
+    if (!user) return
+    pushState().then((s) => {
+      if (s === 'on') registerDevice(user.uid).catch(() => {})
+    })
+  }, [user])
   const current = tabs.find((t) => t.id === tab)!
   return (
     <div className="app">

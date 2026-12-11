@@ -9,4 +9,7 @@ export const firebaseConfig = {
   appId: '1:549279657874:web:e580ccd37b41263c195b4b',
 }
 
+// Öffentlicher Web-Push-Schlüssel (Firebase → Projekteinstellungen → Cloud Messaging → Web-Push-Zertifikate)
+export const vapidKey = 'HIER_EINTRAGEN'
+
 export const isConfigured = !firebaseConfig.apiKey.startsWith('HIER')

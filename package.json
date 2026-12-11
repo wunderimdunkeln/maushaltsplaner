@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "firebase": "^13.5.0",
+    "firebase-admin": "^14.6.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
@@ -18,10 +19,13 @@
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "@vercel/node": "^39.0.1",
     "@vitejs/plugin-react": "^6.3.0",
     "oxlint": "^1.94.0",
     "typescript": "~7.0.2",
     "vite": "^8.4.0",
-    "vite-plugin-pwa": "^2.0.0"
+    "vite-plugin-pwa": "^2.0.0",
+    "workbox-core": "^7.4.1",
+    "workbox-precaching": "^7.4.1"
   }
 }

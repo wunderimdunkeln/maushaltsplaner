@@ -14,6 +14,7 @@ import {
 } from 'firebase/firestore'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { db } from '../firebase'
+import { noteAdded, noteChecked, noteRemoved } from '../notifications'
 import { useSession } from '../session'
 import { CATEGORIES, categoryOf, guessCategory, normalize, type CategoryId } from './categories'
 
@@ -82,6 +83,7 @@ export default function ShoppingList() {
     }
     setHint('')
     const category = knownCategory ?? history.find((h) => h.id === key)?.category ?? guessCategory(name)
+    noteAdded(hid, name)
     if (existing) {
       await updateDoc(doc(itemsCol, existing.id), { checked: false, createdAt: serverTimestamp() })
     } else {
@@ -101,7 +103,16 @@ export default function ShoppingList() {
     add(text)
   }
 
-  const toggle = (item: Item) => updateDoc(doc(itemsCol, item.id), { checked: !item.checked })
+  function toggle(item: Item) {
+    noteChecked(hid, item.name, !item.checked)
+    return updateDoc(doc(itemsCol, item.id), { checked: !item.checked })
+  }
+
+  function remove(item: Item) {
+    if (!item.checked) noteRemoved(hid, item.name)
+    setEditing(null)
+    return deleteDoc(doc(itemsCol, item.id))
+  }
 
   async function changeCategory(item: Item, category: CategoryId) {
     setEditing(null)
@@ -131,7 +142,7 @@ export default function ShoppingList() {
           </button>
         )}
         {item.checked && (
-          <button className="icon-btn" aria-label="Löschen" onClick={() => deleteDoc(doc(itemsCol, item.id))}>
+          <button className="icon-btn" aria-label="Löschen" onClick={() => remove(item)}>
             ✕
           </button>
         )}
@@ -146,7 +157,7 @@ export default function ShoppingList() {
                 {c.icon} {c.label}
               </button>
             ))}
-            <button className="chip danger" onClick={() => deleteDoc(doc(itemsCol, item.id))}>
+            <button className="chip danger" onClick={() => remove(item)}>
               🗑️ Entfernen
             </button>
           </div>

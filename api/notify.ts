@@ -1,0 +1,84 @@
+import type { VercelRequest, VercelResponse } from '@vercel/node'
+import { cert, getApps, initializeApp } from 'firebase-admin/app'
+import { getAuth } from 'firebase-admin/auth'
+import { FieldValue, getFirestore } from 'firebase-admin/firestore'
+import { getMessaging } from 'firebase-admin/messaging'
+
+// Zugangsdaten kommen aus der Vercel-Umgebungsvariable FIREBASE_SERVICE_ACCOUNT (JSON)
+if (!getApps().length) {
+  initializeApp({ credential: cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT ?? '{}')) })
+}
+
+const list = (names: string[]) => {
+  const shown = names.slice(0, 6).join(', ')
+  return names.length > 6 ? `${shown} und ${names.length - 6} weitere` : shown
+}
+const count = (n: number) => (n === 1 ? '1 Artikel' : `${n} Artikel`)
+
+export default async function handler(req: VercelRequest, res: VercelResponse) {
+  if (req.method !== 'POST') return res.status(405).end()
+  try {
+    const idToken = (req.headers.authorization ?? '').replace(/^Bearer /, '')
+    const { uid } = await getAuth().verifyIdToken(idToken)
+
+    const { householdId, added = [], checked = [] } = req.body as {
+      householdId: string
+      added?: string[]
+      checked?: string[]
+    }
+    const clean = (a: unknown[]) => a.filter((x): x is string => typeof x === 'string').map((s) => s.slice(0, 80)).slice(0, 50)
+    const addedNames = clean(added)
+    const checkedNames = clean(checked)
+    if (!householdId || (addedNames.length === 0 && checkedNames.length === 0)) return res.status(204).end()
+
+    const db = getFirestore()
+    const household = await db.doc(`households/${householdId}`).get()
+    const members: string[] = household.get('members') ?? []
+    if (!members.includes(uid)) return res.status(403).end()
+
+    const sender = await db.doc(`users/${uid}`).get()
+    const who = (sender.get('displayName') as string) || 'Jemand'
+
+    let title: string
+    let body: string
+    if (addedNames.length && checkedNames.length) {
+      title = `${who} hat die Einkaufsliste aktualisiert`
+      body = `Neu: ${list(addedNames)}\nAbgehakt: ${list(checkedNames)}`
+    } else if (addedNames.length) {
+      title = `${who} hat ${count(addedNames.length)} hinzugefügt`
+      body = list(addedNames)
+    } else {
+      title = `${who} hat ${count(checkedNames.length)} abgehakt`
+      body = list(checkedNames)
+    }
+
+    // Alle Geräte der anderen Haushaltsmitglieder
+    const others = members.filter((m) => m !== uid)
+    const targets: { uid: string; token: string }[] = []
+    for (const m of others) {
+      const snap = await db.doc(`users/${m}`).get()
+      for (const token of (snap.get('fcmTokens') as string[] | undefined) ?? []) targets.push({ uid: m, token })
+    }
+    if (targets.length === 0) return res.status(200).json({ sent: 0 })
+
+    const result = await getMessaging().sendEachForMulticast({
+      tokens: targets.map((t) => t.token),
+      data: { title, body, url: '/' },
+      webpush: { headers: { Urgency: 'high', TTL: '86400' } },
+    })
+
+    // Abgelaufene Geräte-Tokens aufräumen
+    await Promise.all(
+      result.responses.map((r, i) => {
+        const code = r.error?.code ?? ''
+        if (code.includes('registration-token-not-registered') || code.includes('invalid-argument')) {
+          return db.doc(`users/${targets[i].uid}`).update({ fcmTokens: FieldValue.arrayRemove(targets[i].token) })
+        }
+      }),
+    )
+    return res.status(200).json({ sent: result.successCount })
+  } catch (e) {
+    console.error(e)
+    return res.status(500).json({ error: 'notify failed' })
+  }
+}
