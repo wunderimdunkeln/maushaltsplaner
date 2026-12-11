@@ -1,10 +1,24 @@
 import { doc, updateDoc } from 'firebase/firestore'
 import { useCallback, useEffect, useMemo } from 'react'
-import { db } from './firebase'
+import { auth, db } from './firebase'
 import { useSession } from './session'
 
-/** Vorname aus dem gespeicherten Anzeigenamen (bei E-Mail-Adressen der Teil vor dem @) */
-const firstName = (n: string) => (n.includes('@') ? n.split('@')[0] : n)
+/** Vorname wie in den Benachrichtigungen (api/notify.ts): erstes Wort, bei E-Mail-Adressen der Teil vor dem @ */
+function firstName(raw: string) {
+  const base = raw.includes('@') ? raw.split('@')[0].split(/[._+-]/)[0] : raw.trim().split(/\s+/)[0]
+  return base ? base.charAt(0).toUpperCase() + base.slice(1) : ''
+}
+
+/** Namen aller Mitglieder serverseitig aus ihren Profilen in den Haushalt übernehmen */
+async function refreshMemberNames(householdId: string) {
+  const token = await auth.currentUser?.getIdToken()
+  if (!token) return
+  await fetch('/api/member-names', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ householdId }),
+  })
+}
 
 /**
  * Hinterlegt den eigenen Namen im Haushalt, damit die andere Person ihn sieht.
@@ -21,6 +35,10 @@ export function useSyncMyName() {
       updateDoc(doc(db, 'households', hid), { [`memberNames.${me}`]: myName }).catch(() => {})
     }
   }, [hid, me, myName, storedName])
+  // Einmal pro App-Start auch die Namen der anderen aus ihren Profilen holen
+  useEffect(() => {
+    if (hid && me) refreshMemberNames(hid).catch(() => {})
+  }, [hid, me])
 }
 
 /** Mitglieder des Haushalts mit Vornamen */
@@ -36,15 +54,14 @@ export function useMembers() {
   const nameOf = useCallback(
     (uid: string) => {
       const n = memberNames[uid] ?? (uid === me ? myName : undefined)
-      if (!n) return uid === me ? 'Ich' : 'Andere Person'
-      return firstName(n)
+      return (n && firstName(n)) || (uid === me ? 'Ich' : 'Andere Person')
     },
     [memberNames, me, myName],
   )
 
   const others = members.filter((m) => m !== me)
   /** Vorname der anderen Person im Haushalt (bei genau zwei Mitgliedern), sonst null */
-  const partnerName = others.length === 1 && memberNames[others[0]] ? firstName(memberNames[others[0]]) : null
+  const partnerName = others.length === 1 && memberNames[others[0]] ? firstName(memberNames[others[0]]) || null : null
 
   return { hid, me, members, nameOf, partnerName }
 }
