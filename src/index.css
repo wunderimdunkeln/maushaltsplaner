@@ -168,3 +168,12 @@ button.link.small { align-self: flex-start; padding: 0; }
 .bulk-list input { width: auto; flex: none; margin: 0; }
 .bulk-list label > span:last-child { flex: 1; }
 .bulk-list img, .bulk-list .noimg { width: 48px; height: 48px; border-radius: 8px; object-fit: cover; flex: none; background: var(--bg); display: flex; align-items: center; justify-content: center; }
+
+/* Hinweis unten mit „Rückgängig“ (Aufgaben, Einkaufsliste) */
+.toast {
+  position: fixed; left: 1rem; right: 1rem; bottom: calc(4.8rem + env(safe-area-inset-bottom)); z-index: 5;
+  display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
+  background: #1d2420; color: #fff; border-radius: 12px; padding: 0.6rem 0.6rem 0.6rem 1rem;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25); font-size: 0.95rem; max-width: 560px; margin: 0 auto;
+}
+.toast button.link { color: #8fd6b4; font-weight: 600; white-space: nowrap; padding: 0.4rem 0.5rem; }

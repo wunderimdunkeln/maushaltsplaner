@@ -126,6 +126,39 @@ function NameSettings() {
   )
 }
 
+function BackupSettings() {
+  const { household } = useSession()
+  const [busy, setBusy] = useState(false)
+  const [info, setInfo] = useState('')
+  return (
+    <section className="card stack">
+      <h2>Datensicherung</h2>
+      <p className="muted small">
+        Speichert Einkaufsliste, Rezepte, Aufgaben und Ausgaben als Datei. Am besten ab und zu machen und die Datei
+        z. B. in iCloud oder Google Drive ablegen.
+      </p>
+      <button
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true)
+          setInfo('Sammle Daten …')
+          try {
+            const { downloadBackup } = await import('../backup')
+            setInfo(await downloadBackup(household!.id))
+          } catch (e) {
+            setInfo(`Sicherung fehlgeschlagen: ${e instanceof Error ? e.message : String(e)}`)
+          } finally {
+            setBusy(false)
+          }
+        }}
+      >
+        Sicherung herunterladen
+      </button>
+      {info && <p className="small">{info}</p>}
+    </section>
+  )
+}
+
 function Settings() {
   const { household, user } = useSession()
   if (!household) return null
@@ -143,6 +176,7 @@ function Settings() {
       </section>
       <NameSettings />
       <PushSettings />
+      <BackupSettings />
       <section className="card stack">
         <p className="muted">Angemeldet als {user?.displayName ?? user?.email}</p>
         <button onClick={logout}>Abmelden</button>
