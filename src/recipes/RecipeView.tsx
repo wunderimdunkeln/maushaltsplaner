@@ -1,10 +1,22 @@
 import { useState } from 'react'
 import { useSession } from '../session'
 import { addShoppingItems } from '../shopping/store'
+import { addDays, addToPlan, dayLabel, todayISO } from './mealPlan'
+import { baseServings, formatNum, scaleIngredient } from './scale'
 import type { Recipe } from './types'
 
-export default function RecipeView({ recipe, onEdit }: { recipe: Recipe; onEdit: () => void }) {
+type Props = { recipe: Recipe; onEdit: () => void; initialFactor?: number }
+
+export default function RecipeView({ recipe, onEdit, initialFactor = 1 }: Props) {
   const { household, profile, user } = useSession()
+  // Portionen: Hat das Rezept eine Portionenzahl, wird in Portionen gerechnet, sonst mit einem Faktor (×½, ×2 …)
+  const base = baseServings(recipe.servings)
+  const [amount, setAmount] = useState(() => (base ? Math.max(1, Math.round(base * initialFactor)) : initialFactor))
+  const factor = base ? amount / base : amount
+  const step = base ? 1 : 0.5
+  const ingredients = recipe.ingredients.map((i) => scaleIngredient(i, factor))
+  const [planOpen, setPlanOpen] = useState(false)
+  const [planInfo, setPlanInfo] = useState('')
   const [selected, setSelected] = useState<Set<number>>(() => new Set(recipe.ingredients.map((_, i) => i)))
   const [info, setInfo] = useState('')
   const [busy, setBusy] = useState(false)
@@ -19,7 +31,7 @@ export default function RecipeView({ recipe, onEdit }: { recipe: Recipe; onEdit:
   async function addToList() {
     setBusy(true)
     try {
-      const names = recipe.ingredients.filter((_, i) => selected.has(i))
+      const names = ingredients.filter((_, i) => selected.has(i))
       const n = await addShoppingItems(household!.id, names, profile?.displayName ?? user?.email ?? '')
       const skipped = names.length - n
       setInfo(
@@ -33,13 +45,27 @@ export default function RecipeView({ recipe, onEdit }: { recipe: Recipe; onEdit:
     }
   }
 
+  async function plan(date: string) {
+    setPlanOpen(false)
+    try {
+      await addToPlan(
+        household!.id,
+        { date, recipeId: recipe.id, title: recipe.title, factor, portions: base ? amount : null },
+        profile?.displayName ?? user?.email ?? '',
+      )
+      setPlanInfo(`Für ${dayLabel(date, true)} eingeplant.`)
+    } catch {
+      setPlanInfo('Das hat nicht geklappt. Bitte nochmal versuchen.')
+    }
+  }
+
   return (
     <article className="stack">
       {recipe.imageUrl && <img className="recipe-hero" src={recipe.imageUrl} alt="" referrerPolicy="no-referrer" />}
       <div>
         <h1 className="recipe-title">{recipe.title}</h1>
         <p className="muted small">
-          {[recipe.servings && `${recipe.servings} Portionen`, recipe.totalTime].filter(Boolean).join(' · ')}
+          {[base ? null : recipe.servings && `${recipe.servings} Portionen`, recipe.totalTime].filter(Boolean).join(' · ')}
         </p>
         {recipe.categories.length > 0 && (
           <div className="chips">
@@ -53,10 +79,33 @@ export default function RecipeView({ recipe, onEdit }: { recipe: Recipe; onEdit:
       </div>
       {recipe.description && <p>{recipe.description}</p>}
 
+      <div className="plan-row">
+        <button onClick={() => setPlanOpen(!planOpen)}>📅 In den Wochenplan</button>
+        {planOpen && (
+          <div className="chips">
+            {Array.from({ length: 7 }, (_, i) => addDays(todayISO(), i)).map((d) => (
+              <button key={d} className="chip" onClick={() => plan(d)}>
+                {dayLabel(d)}
+              </button>
+            ))}
+          </div>
+        )}
+        {planInfo && <p className="small">{planInfo}</p>}
+      </div>
+
       {recipe.ingredients.length > 0 && (
         <section className="card stack">
           <div className="group-head">
             <h2>Zutaten</h2>
+            <div className="stepper" aria-label="Menge">
+              <button aria-label="Weniger" disabled={amount <= step} onClick={() => setAmount(amount - step)}>
+                −
+              </button>
+              <span>{base ? `${amount} ${amount === 1 ? 'Portion' : 'Portionen'}` : `×${formatNum(amount)}`}</span>
+              <button aria-label="Mehr" onClick={() => setAmount(amount + step)}>
+                +
+              </button>
+            </div>
             <button
               className="link small"
               onClick={() =>
@@ -67,7 +116,7 @@ export default function RecipeView({ recipe, onEdit }: { recipe: Recipe; onEdit:
             </button>
           </div>
           <ul className="ingredients">
-            {recipe.ingredients.map((ing, i) => (
+            {ingredients.map((ing, i) => (
               <li key={i} onClick={() => toggle(i)} className={selected.has(i) ? '' : 'off'}>
                 <span className="box">{selected.has(i) ? '✓' : ''}</span>
                 {ing}

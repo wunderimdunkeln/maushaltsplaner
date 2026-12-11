@@ -178,3 +178,23 @@ button.link.small { align-self: flex-start; padding: 0; }
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25); font-size: 0.95rem; max-width: 560px; margin: 0 auto;
 }
 .toast button.link { color: #8fd6b4; font-weight: 600; white-space: nowrap; padding: 0.4rem 0.5rem; }
+
+/* Portionen und Wochen-Essensplan */
+.stepper { display: flex; align-items: center; gap: 0.3rem; margin-left: auto; margin-right: 0.75rem; font-size: 0.9rem; }
+.stepper button { width: 2rem; height: 2rem; padding: 0; border-radius: 50%; font-size: 1.1rem; line-height: 1; }
+.stepper span { min-width: 6.5rem; text-align: center; }
+.plan-row { display: flex; flex-direction: column; gap: 0.5rem; }
+.plan-row > button { align-self: flex-start; }
+.week-nav { display: flex; align-items: center; justify-content: space-between; }
+.week-nav .icon-btn { font-size: 1.6rem; padding: 0 0.75rem; }
+.plan-day { display: flex; gap: 0.75rem; padding: 0.6rem 0.75rem; border-bottom: 1px solid var(--border); }
+.plan-day:last-child { border-bottom: none; }
+.plan-day.past { opacity: 0.55; }
+.plan-day.today .plan-date { color: var(--green); }
+.plan-date { width: 5.2rem; flex: none; font-weight: 600; font-size: 0.9rem; padding-top: 0.2rem; }
+.plan-meals { flex: 1; display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; }
+.plan-meal { display: flex; align-items: center; gap: 0.4rem; }
+.plan-meal .name { flex: 1; cursor: pointer; padding: 0.2rem 0; }
+.plan-meal .icon-btn { padding: 0.2rem 0.4rem; }
+.plan-open { align-self: flex-start; }
+.group-head button.link.small { align-self: center; }

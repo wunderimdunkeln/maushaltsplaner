@@ -5,6 +5,7 @@ import { useSession } from '../session'
 import { deleteRecipe, importFromUrl, saveRecipe } from './api'
 import AddRecipe from './AddRecipe'
 import BulkImport from './BulkImport'
+import MealPlan from './MealPlan'
 import RecipeEditor from './RecipeEditor'
 import RecipeView from './RecipeView'
 import { emptyDraft, type Recipe, type RecipeDraft } from './types'
@@ -13,7 +14,8 @@ type View =
   | { mode: 'list' }
   | { mode: 'add' }
   | { mode: 'bulk'; drafts: RecipeDraft[] }
-  | { mode: 'view'; id: string }
+  | { mode: 'view'; id: string; factor?: number; fromPlan?: boolean }
+  | { mode: 'plan' }
   | { mode: 'edit'; id?: string; draft: RecipeDraft }
 
 type Props = { sharedUrl?: string; sharedText?: string; onSharedHandled?: () => void }
@@ -96,8 +98,19 @@ export default function Recipes({ sharedUrl, sharedText, onSharedHandled }: Prop
     const { id, ...draft } = recipe
     return (
       <div className="stack">
-        {back}
-        <RecipeView recipe={recipe} onEdit={() => setView({ mode: 'edit', id, draft })} />
+        {view.fromPlan ? (
+          <button className="link back" onClick={() => setView({ mode: 'plan' })}>
+            ‹ Wochenplan
+          </button>
+        ) : (
+          back
+        )}
+        <RecipeView
+          key={`${id}-${view.factor ?? 1}`}
+          recipe={recipe}
+          initialFactor={view.factor}
+          onEdit={() => setView({ mode: 'edit', id, draft })}
+        />
       </div>
     )
   }
@@ -129,6 +142,15 @@ export default function Recipes({ sharedUrl, sharedText, onSharedHandled }: Prop
               : undefined
           }
         />
+      </div>
+    )
+  }
+
+  if (view.mode === 'plan') {
+    return (
+      <div className="stack">
+        {back}
+        <MealPlan recipes={recipes} onOpen={(id, factor) => setView({ mode: 'view', id, factor, fromPlan: true })} />
       </div>
     )
   }
@@ -203,6 +225,11 @@ export default function Recipes({ sharedUrl, sharedText, onSharedHandled }: Prop
           +
         </button>
       </div>
+      {recipes.length > 0 && (
+        <button className="plan-open" onClick={() => setView({ mode: 'plan' })}>
+          📅 Wochenplan
+        </button>
+      )}
       {allCategories.length > 0 && (
         <div className="chips scroll">
           <button className={filter === null ? 'chip active' : 'chip'} onClick={() => setFilter(null)}>
