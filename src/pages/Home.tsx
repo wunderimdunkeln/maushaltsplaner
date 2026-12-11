@@ -4,6 +4,7 @@ import { db } from '../firebase'
 import { enablePush, pushState, registerDevice, sendTest, type PushState } from '../notifications'
 import { logout, saveDisplayName, useSession } from '../session'
 import TabIcon from '../components/TabIcon'
+import { applyUpdate, checkForUpdate, fetchNewChanges, useUpdateState, type ChangelogEntry } from '../update'
 import ShoppingList from '../shopping/ShoppingList'
 import { useMembers, useSyncMyName } from '../members'
 
@@ -89,7 +90,7 @@ function PushSettings() {
       <h2>Benachrichtigungen</h2>
       {state === 'on' && (
         <>
-          <p className="muted">Aktiv. Du erfährst, wenn etwas auf die Einkaufsliste kommt oder abgehakt wird.</p>
+          <p className="muted">Aktiv. Du erfährst, wenn sich etwas auf der Einkaufsliste tut, eine Aufgabe fällig ist oder neue Ausgaben eingetragen werden.</p>
           <TaskReminderToggle uid={user!.uid} />
           <button
             disabled={busy}
@@ -113,7 +114,7 @@ function PushSettings() {
       {info && <p className="small">{info}</p>}
       {state === 'off' && (
         <>
-          <p className="muted">Bekomme eine Nachricht, wenn {partnerName ?? 'die andere Person'} etwas hinzufügt oder abhakt.</p>
+          <p className="muted">Bekomme eine Nachricht, wenn {partnerName ?? 'die andere Person'} etwas auf die Einkaufsliste setzt, abhakt oder eine Ausgabe einträgt.</p>
           <button className="primary" disabled={busy} onClick={enable}>
             Benachrichtigungen aktivieren
           </button>
@@ -188,6 +189,7 @@ function BackupSettings() {
   )
 }
 
+<<<<<<< HEAD
 // Automatische Sicherung in pCloud (Server legt jede Woche eine Datei ab)
 type PcloudState = { connected: boolean; connectedBy?: string; lastBackup?: string | null; lastError?: string | null }
 
@@ -248,14 +250,62 @@ function PcloudBackup() {
       </div>
       {info && <p className="small">{info}</p>}
     </>
+=======
+const buildTime = new Date(__BUILD_TIME__).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })
+
+function UpdateChanges() {
+  const [changes, setChanges] = useState<ChangelogEntry[] | null>(null)
+  useEffect(() => {
+    fetchNewChanges().then(setChanges, () => setChanges([]))
+  }, [])
+  const items = changes?.flatMap((e) => e.items) ?? []
+  if (items.length === 0) return null
+  return (
+    <div>
+      <p className="small"><strong>Neu in dieser Version:</strong></p>
+      <ul className="changes">
+        {items.map((item, i) => (
+          <li key={i}>{item}</li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function UpdateSettings() {
+  const update = useUpdateState()
+  if (update === 'available' || update === 'applying')
+    return (
+      <section className="card stack update-card">
+        <h2>Neues Update verfügbar</h2>
+        <p className="muted">Beim Aktualisieren lädt die App einmal kurz neu.</p>
+        <UpdateChanges />
+        <button className="primary" disabled={update === 'applying'} onClick={applyUpdate}>
+          {update === 'applying' ? 'Wird aktualisiert …' : 'Jetzt aktualisieren'}
+        </button>
+      </section>
+    )
+  return (
+    <section className="card stack">
+      <h2>App-Version</h2>
+      <p className="muted small">Stand: {buildTime}</p>
+      {update === 'current' && <p className="small">Die App ist aktuell.</p>}
+      <button disabled={update === 'checking'} onClick={() => checkForUpdate(true)}>
+        {update === 'checking' ? 'Suche …' : 'Nach Updates suchen'}
+      </button>
+    </section>
+>>>>>>> origin/main
   )
 }
 
 function Settings() {
   const { household, user } = useSession()
+  const update = useUpdateState()
   if (!household) return null
+  const updateReady = update === 'available' || update === 'applying'
   return (
     <div className="stack">
+      {updateReady && <UpdateSettings />}
       <section className="card stack">
         <h2>{household.name}</h2>
         <p>Mitglieder: {household.members.length}</p>
@@ -269,6 +319,7 @@ function Settings() {
       <NameSettings />
       <PushSettings />
       <BackupSettings />
+      {!updateReady && <UpdateSettings />}
       <section className="card stack">
         <p className="muted">Angemeldet als {user?.displayName ?? user?.email}</p>
         <button onClick={logout}>Abmelden</button>
@@ -334,6 +385,8 @@ export default function Home() {
         return <Settings />
     }
   }
+  const update = useUpdateState()
+  const updateAvailable = update === 'available'
   const current = tabs.find((t) => t.id === tab)!
   return (
     <div className="app">
@@ -353,7 +406,10 @@ export default function Home() {
       <nav className="tabbar">
         {tabs.map((t) => (
           <button key={t.id} className={t.id === tab ? 'active' : ''} onClick={() => setTab(t.id)}>
-            <span className="icon"><TabIcon id={t.id} /></span>
+            <span className="icon">
+              <TabIcon id={t.id} />
+              {t.id === 'settings' && updateAvailable && <span className="badge-alert" aria-label="Update verfügbar">!</span>}
+            </span>
             {t.label}
           </button>
         ))}
