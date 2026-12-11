@@ -1,0 +1,1 @@
+Push-Nachricht an die andere Person, wenn Ausgaben eingetragen, geändert, gelöscht oder ausgeglichen werden.
