@@ -9,9 +9,9 @@ import {
   serverTimestamp,
   updateDoc,
 } from 'firebase/firestore'
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { db } from '../firebase'
-import { useSession } from '../session'
+import { useMembers } from '../members'
 import './costs.css'
 import ExpenseForm, { type ExpenseDraft } from './ExpenseForm'
 import {
@@ -39,34 +39,11 @@ const dayLabel = (date: string) =>
   new Date(`${date}T12:00:00`).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })
 
 export default function Costs() {
-  const { household, user, profile } = useSession()
-  const hid = household!.id
-  const me = user!.uid
-  const members = household!.members
-  const storedNames = (household as { memberNames?: Record<string, string> }).memberNames
-  const memberNames = useMemo(() => storedNames ?? {}, [storedNames])
+  const { hid, me, members, nameOf } = useMembers()
   const [allExpenses, setExpenses] = useState<Expense[]>([])
   const [storedGroups, setGroups] = useState<ExpenseGroup[]>([])
   const [selected, setSelected] = useState<string | null>(null)
   const [view, setView] = useState<View>({ type: 'list' })
-
-  // Eigenen Namen im Haushalt hinterlegen, damit der Partner ihn sieht
-  const myName = profile?.displayName
-  const storedName = memberNames[me]
-  useEffect(() => {
-    if (myName && myName !== storedName) {
-      updateDoc(doc(db, 'households', hid), { [`memberNames.${me}`]: myName }).catch(() => {})
-    }
-  }, [hid, me, myName, storedName])
-
-  const nameOf = useCallback(
-    (uid: string) => {
-      const n = memberNames[uid]
-      if (!n) return uid === me ? 'Ich' : 'Partner'
-      return n.includes('@') ? n.split('@')[0] : n
-    },
-    [memberNames, me],
-  )
 
   useEffect(
     () =>
@@ -128,7 +105,7 @@ export default function Costs() {
   if (members.length < 2) {
     return (
       <p className="muted placeholder">
-        Die Kostenteilung funktioniert, sobald dein Partner dem Haushalt beigetreten ist. Den Einladungscode findest
+        Die Kostenteilung funktioniert, sobald die zweite Person dem Haushalt beigetreten ist. Den Einladungscode findest
         du unter „Haushalt“.
       </p>
     )

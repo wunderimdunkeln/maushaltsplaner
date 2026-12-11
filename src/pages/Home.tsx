@@ -6,6 +6,7 @@ import Costs from '../costs/Costs'
 import ShoppingList from '../shopping/ShoppingList'
 import Recipes from '../recipes/Recipes'
 import Tasks from '../tasks/Tasks'
+import { useMembers, useSyncMyName } from '../members'
 import { extractUrl } from '../recipes/api'
 
 const tabs = [
@@ -19,6 +20,7 @@ type TabId = (typeof tabs)[number]['id']
 
 function PushSettings() {
   const { user } = useSession()
+  const { partnerName } = useMembers()
   const [state, setState] = useState<PushState | null>(null)
   const [busy, setBusy] = useState(false)
   const [info, setInfo] = useState('')
@@ -67,7 +69,7 @@ function PushSettings() {
       {info && <p className="small">{info}</p>}
       {state === 'off' && (
         <>
-          <p className="muted">Bekomme eine Nachricht, wenn dein Partner etwas hinzufügt oder abhakt.</p>
+          <p className="muted">Bekomme eine Nachricht, wenn {partnerName ?? 'die andere Person'} etwas hinzufügt oder abhakt.</p>
           <button className="primary" disabled={busy} onClick={enable}>
             Benachrichtigungen aktivieren
           </button>
@@ -118,7 +120,7 @@ function Settings() {
         <p>Mitglieder: {household.members.length}</p>
         {household.members.length < 2 && (
           <>
-            <p className="muted">Gib deinem Partner diesen Einladungscode:</p>
+            <p className="muted">Gib der Person, mit der du den Haushalt teilst, diesen Einladungscode:</p>
             <p className="code">{household.inviteCode}</p>
           </>
         )}
@@ -143,6 +145,7 @@ export default function Home() {
   const [sharedUrl, setSharedUrl] = useState(readSharedUrl)
   const [tab, setTab] = useState<TabId>(sharedUrl ? 'recipes' : 'shopping')
   const { user } = useSession()
+  useSyncMyName()
   // Geräte-Token aktuell halten, wenn Benachrichtigungen schon erlaubt sind
   useEffect(() => {
     if (!user) return

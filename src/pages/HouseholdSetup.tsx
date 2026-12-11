@@ -23,7 +23,7 @@ export default function HouseholdSetup() {
   return (
     <main className="center">
       <h1>Willkommen!</h1>
-      <p className="muted">Lege einen Haushalt an oder tritt dem deines Partners bei.</p>
+      <p className="muted">Lege einen Haushalt an oder tritt einem bestehenden Haushalt mit Einladungscode bei.</p>
       <section className="card stack">
         <h2>Neuer Haushalt</h2>
         <input value={name} onChange={(e) => setName(e.target.value)} />
