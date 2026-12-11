@@ -12,7 +12,7 @@ import {
   updateDoc,
   writeBatch,
 } from 'firebase/firestore'
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { db } from '../firebase'
 import { noteAdded, noteChecked, noteRemoved } from '../notifications'
 import { useSession } from '../session'
@@ -25,7 +25,10 @@ type Item = {
   category: CategoryId
   checked: boolean
   createdBy?: string
+  createdAt?: unknown
 }
+// Gelöschte Artikel, damit „Rückgängig“ sie wiederherstellen kann
+type Removed = { text: string; items: Item[] }
 type SortMode = 'route' | 'category'
 type HistoryEntry = { id: string; name: string; category: CategoryId; count: number }
 
@@ -37,6 +40,8 @@ export default function ShoppingList() {
   const [text, setText] = useState('')
   const [editing, setEditing] = useState<string | null>(null)
   const [hint, setHint] = useState('')
+  const [undo, setUndo] = useState<Removed | null>(null)
+  const undoTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const [shops, setShops] = useState<Shop[]>([])
   const [shopId, setShopId] = useState(() => localStorage.getItem(`mhp-shop-${hid}`) ?? DEFAULT_SHOP.id)
   const [mode, setMode] = useState<SortMode>(() => (localStorage.getItem('mhp-sort') === 'category' ? 'category' : 'route'))
@@ -140,6 +145,12 @@ export default function ShoppingList() {
     return updateDoc(doc(itemsCol, item.id), { checked: !item.checked })
   }
 
+  function showUndo(u: Removed) {
+    clearTimeout(undoTimer.current)
+    setUndo(u)
+    undoTimer.current = setTimeout(() => setUndo(null), 6000)
+  }
+  useEffect(() => () => clearTimeout(undoTimer.current), [])
   function move(item: Item, dir: -1 | 1) {
     const index = route.findIndex((r) => r.item.id === item.id)
     const value = movedValue(
@@ -203,7 +214,19 @@ export default function ShoppingList() {
   function remove(item: Item) {
     if (!item.checked) noteRemoved(hid, item.name)
     setEditing(null)
+    showUndo({ text: `„${item.name}“ entfernt`, items: [item] })
     return deleteDoc(doc(itemsCol, item.id))
+  }
+
+  // Gelöschte Artikel mit derselben ID wiederherstellen (Reihenfolge bleibt erhalten)
+  async function restore() {
+    if (!undo) return
+    clearTimeout(undoTimer.current)
+    const { items: removed } = undo
+    setUndo(null)
+    const batch = writeBatch(db)
+    for (const { id, ...data } of removed) batch.set(doc(itemsCol, id), { ...data, createdAt: data.createdAt ?? serverTimestamp() })
+    await batch.commit()
   }
 
   async function changeCategory(item: Item, category: CategoryId) {
@@ -216,6 +239,7 @@ export default function ShoppingList() {
   async function clearDone() {
     const batch = writeBatch(db)
     done.forEach((i) => batch.delete(doc(itemsCol, i.id)))
+    showUndo({ text: done.length === 1 ? '1 Artikel entfernt' : `${done.length} Artikel entfernt`, items: done })
     await batch.commit()
   }
 
@@ -357,6 +381,14 @@ export default function ShoppingList() {
             {done.map((i) => renderRow(i))}
           </ul>
         </section>
+      )}
+      {undo && (
+        <div className="toast">
+          <span>{undo.text}</span>
+          <button className="link" onClick={restore}>
+            Rückgängig
+          </button>
+        </div>
       )}
     </div>
   )

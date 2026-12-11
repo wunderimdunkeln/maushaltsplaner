@@ -2,6 +2,7 @@ import {
   browserPopupRedirectResolver,
   createUserWithEmailAndPassword,
   GoogleAuthProvider,
+  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
   updateProfile,
@@ -15,6 +16,8 @@ const messages: Record<string, string> = {
   'auth/weak-password': 'Das Passwort braucht mindestens 6 Zeichen.',
   'auth/invalid-email': 'Das ist keine gültige E-Mail-Adresse.',
   'auth/popup-closed-by-user': 'Anmeldung abgebrochen.',
+  'auth/missing-email': 'Bitte zuerst deine E-Mail-Adresse eintragen.',
+  'auth/too-many-requests': 'Zu viele Versuche. Bitte später erneut versuchen.',
 }
 const toText = (e: unknown) =>
   messages[(e as { code?: string }).code ?? ''] ?? 'Etwas ist schiefgelaufen. Bitte erneut versuchen.'
@@ -26,6 +29,23 @@ export default function Login() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [info, setInfo] = useState('')
+
+  async function resetPassword() {
+    setError('')
+    setInfo('')
+    if (!email.trim()) {
+      setError('Bitte zuerst deine E-Mail-Adresse eintragen.')
+      return
+    }
+    try {
+      auth.languageCode = 'de'
+      await sendPasswordResetEmail(auth, email.trim())
+      setInfo(`Falls ein Konto zu ${email.trim()} existiert, ist eine E-Mail zum Zurücksetzen unterwegs. Schau auch im Spam-Ordner nach.`)
+    } catch (err) {
+      setError(toText(err))
+    }
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -79,16 +99,25 @@ export default function Login() {
           onChange={(e) => setPassword(e.target.value)}
         />
         {error && <p className="error">{error}</p>}
+        {info && <p className="muted small">{info}</p>}
         <button className="primary" disabled={busy}>
           {mode === 'login' ? 'Anmelden' : 'Konto erstellen'}
         </button>
+        {mode === 'login' && (
+          <button type="button" className="link small" style={{ alignSelf: "center" }} onClick={resetPassword}>
+            Passwort vergessen?
+          </button>
+        )}
         <button type="button" onClick={google}>
           Mit Google anmelden
         </button>
         <button
           type="button"
           className="link"
-          onClick={() => setMode(mode === 'login' ? 'register' : 'login')}
+          onClick={() => {
+            setMode(mode === 'login' ? 'register' : 'login')
+            setInfo('')
+          }}
         >
           {mode === 'login' ? 'Noch kein Konto? Registrieren' : 'Schon ein Konto? Anmelden'}
         </button>

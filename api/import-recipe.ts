@@ -1,12 +1,13 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
-import { verifyUser } from './_lib/auth.js'
+import { HttpError, verifyMember } from './_lib/auth.js'
 import { fetchInstagram, instagramCode } from './_lib/instagram.js'
 import { parseRecipe } from './_lib/recipe-parser.js'
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') return res.status(405).end()
   try {
-    await verifyUser(req.headers.authorization)
+    // Nur für euren Haushalt: Fremde Konten sollen den Server nicht als Abrufdienst nutzen können
+    await verifyMember(req.headers.authorization)
     const url = String((req.body as { url?: string })?.url ?? '').trim()
     let parsed: URL
     try {
@@ -47,6 +48,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const recipe = parseRecipe(html, page.url || url)
     return res.status(200).json(recipe)
   } catch (e) {
+    if (e instanceof HttpError) return res.status(e.status).json({ error: e.message })
     console.error(e)
     return res.status(500).json({ error: e instanceof Error ? e.message : 'Import fehlgeschlagen' })
   }
