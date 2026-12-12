@@ -33,6 +33,29 @@ const median = (xs: number[]) => {
 }
 
 /**
+ * Üblicher Abstand in Tagen zwischen Erledigungen (mind. 3 verschiedene Tage, Abstände ungefähr gleich:
+ * mind. 2/3 zwischen 0,5- und 1,6-fachem Median, Median 3 bis 120 Tage). Sonst null.
+ */
+export function typicalGap(dateList: string[]): number | null {
+  const dates = [...new Set(dateList)].sort()
+  if (dates.length < 3) return null
+  const gaps = dates.slice(1).map((d, i) => Math.round((ms(d) - ms(dates[i])) / DAY))
+  const every = Math.round(median(gaps))
+  if (every < 3 || every > 120) return null
+  const regular = gaps.filter((x) => x >= every * 0.5 && x <= every * 1.6).length
+  return regular >= Math.ceil((gaps.length * 2) / 3) ? every : null
+}
+
+/** Abstand in Tagen als lesbarer Rhythmus: 7 → 1 Woche, 13–15 → 2 Wochen, 28–32 → 1 Monat … */
+export function gapToRepeat(days: number): { every: number; unit: 'day' | 'week' | 'month' } {
+  const months = Math.round(days / 30.4)
+  if (months >= 1 && Math.abs(days - months * 30.4) <= Math.max(2, months * 2)) return { every: months, unit: 'month' }
+  const weeks = Math.round(days / 7)
+  if (weeks >= 1 && Math.abs(days - weeks * 7) <= (weeks >= 2 ? 1 : 0)) return { every: weeks, unit: 'week' }
+  return { every: days, unit: 'day' }
+}
+
+/**
  * Vorschläge: Titel mit mindestens 3 Erledigungen an verschiedenen Tagen, deren Abstände ungefähr gleich sind
  * (mind. 2/3 der Abstände zwischen 0,5- und 1,6-fachem Median, Median 3 bis 120 Tage),
  * und deren nächster erwarteter Termin erreicht ist.
@@ -59,12 +82,8 @@ export function findSuggestions(
   const out: Suggestion[] = []
   for (const [key, g] of byKey) {
     const dates = [...g.dates].sort()
-    if (dates.length < 3) continue
-    const gaps = dates.slice(1).map((d, i) => Math.round((ms(d) - ms(dates[i])) / DAY))
-    const every = Math.round(median(gaps))
-    if (every < 3 || every > 120) continue
-    const regular = gaps.filter((x) => x >= every * 0.5 && x <= every * 1.6).length
-    if (regular < Math.ceil((gaps.length * 2) / 3)) continue
+    const every = typicalGap(dates)
+    if (!every) continue
     const last = dates[dates.length - 1]
     const due = iso(ms(last) + every * DAY)
     if (due > today) continue

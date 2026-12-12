@@ -1,0 +1,3 @@
+Aufgaben können jetzt „unregelmäßig“ sein: Beim Abhaken wählst du, wann sie wieder dran sind.
+Erkennt die App bei einer unregelmäßigen Aufgabe einen Rhythmus, schlägt sie vor, ihn fest einzustellen.
+Vorschläge der Mustererkennung werden als unregelmäßige Aufgabe angelegt, die Wiederholung nutzt jetzt auch Wochen und Monate.

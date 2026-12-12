@@ -28,6 +28,7 @@ export default function TaskForm({ members, me, nameOf, initial, onSave, onAutoS
   const [title, setTitle] = useState(initial?.title ?? '')
   const [note, setNote] = useState(initial?.note ?? '')
   const [repeat, setRepeat] = useState<Repeat | null>(initial ? initial.repeat : { every: 1, unit: 'week' })
+  const [irregular, setIrregular] = useState(initial?.irregular ?? false)
   const [custom, setCustom] = useState(() => !presets.some((p) => sameRepeat(p.repeat, initial ? initial.repeat : null)))
   const [everyText, setEveryText] = useState(String(initial?.repeat?.every ?? 3))
   const [unit, setUnit] = useState<RepeatUnit>(initial?.repeat?.unit ?? 'day')
@@ -49,7 +50,7 @@ export default function TaskForm({ members, me, nameOf, initial, onSave, onAutoS
   const [confirmDelete, setConfirmDelete] = useState(false)
 
   const every = Math.max(1, Math.min(365, parseInt(everyText, 10) || 1))
-  const baseRepeat: Repeat | null = custom ? { every, unit } : repeat ? { every: repeat.every, unit: repeat.unit } : null
+  const baseRepeat: Repeat | null = irregular ? null : custom ? { every, unit } : repeat ? { every: repeat.every, unit: repeat.unit } : null
   const effectiveRepeat: Repeat | null =
     baseRepeat && fixedRhythm && baseRepeat.unit === 'week' && weekdays.length
       ? { ...baseRepeat, weekdays: [...weekdays].sort() }
@@ -78,6 +79,7 @@ export default function TaskForm({ members, me, nameOf, initial, onSave, onAutoS
       note: note.trim(),
       due: aligned,
       repeat: effectiveRepeat,
+      irregular: !effectiveRepeat && irregular,
       fixedRhythm: !!effectiveRepeat && fixedRhythm,
       anchor: effectiveRepeat && fixedRhythm ? (aligned ?? today()) : null,
       assignMode: effectiveMode,
@@ -125,8 +127,9 @@ export default function TaskForm({ members, me, nameOf, initial, onSave, onAutoS
           <button
             key={p.id}
             type="button"
-            className={`chip ${!custom && sameRepeat(repeat, p.repeat) ? 'active' : ''}`}
+            className={`chip ${!irregular && !custom && sameRepeat(repeat, p.repeat) ? 'active' : ''}`}
             onClick={() => {
+              setIrregular(false)
               setCustom(false)
               setRepeat(p.repeat)
             }}
@@ -134,11 +137,33 @@ export default function TaskForm({ members, me, nameOf, initial, onSave, onAutoS
             {repeatLabel(p.repeat)}
           </button>
         ))}
-        <button type="button" className={`chip ${custom ? 'active' : ''}`} onClick={() => setCustom(true)}>
+        <button
+          type="button"
+          className={`chip ${irregular ? 'active' : ''}`}
+          onClick={() => {
+            setIrregular(true)
+            setCustom(false)
+          }}
+        >
+          unregelmäßig
+        </button>
+        <button
+          type="button"
+          className={`chip ${!irregular && custom ? 'active' : ''}`}
+          onClick={() => {
+            setIrregular(false)
+            setCustom(true)
+          }}
+        >
           eigener Rhythmus …
         </button>
       </div>
-      {custom && (
+      {irregular && (
+        <p className="muted small">
+          Beim Abhaken wählst du, wann es wieder dran ist. Erkennt die App einen Rhythmus, schlägt sie ihn vor.
+        </p>
+      )}
+      {!irregular && custom && (
         <div className="every-row">
           <span>alle</span>
           <input inputMode="numeric" className="every-input" value={everyText} onChange={(e) => setEveryText(e.target.value.replace(/\D/g, ''))} />

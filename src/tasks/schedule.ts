@@ -28,6 +28,10 @@ export type Task = {
   due: string | null
   /** null = einmalig */
   repeat: Repeat | null
+  /** Unregelmäßig (nur ohne repeat): nach dem Erledigen wird das nächste Datum gewählt */
+  irregular: boolean
+  /** Rhythmus-Vorschlag abgelehnt bei dieser Anzahl Erledigungen (erst später wieder fragen) */
+  rhythmDeclined?: number | null
   /** true: nächster Termin zählt ab dem Plan-Datum (fester Rhythmus), false: ab dem Tag des Erledigens */
   fixedRhythm: boolean
   /** Starttermin des festen Rhythmus (damit z. B. "jeden 31." nicht auf den 28. wandert) */
@@ -43,7 +47,7 @@ export type Task = {
   createdBy: string
 }
 
-export type TaskDraft = Omit<Task, 'id' | 'done' | 'lastDone'>
+export type TaskDraft = Omit<Task, 'id' | 'done' | 'lastDone' | 'rhythmDeclined'>
 
 export type LogEntry = { id: string; taskId: string; title: string; by: string; date: string }
 
