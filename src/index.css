@@ -186,9 +186,9 @@ textarea {
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
 .add-row.inline { position: static; }
 .shop-top { position: sticky; top: calc(env(safe-area-inset-top) + 2.7rem); z-index: 2; margin: -0.5rem -1rem 0; padding: 0.5rem 1rem; background: var(--bg); }
-.list-reveal { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.2s ease, margin-top 0.2s ease; }
+.list-reveal { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.2s ease, margin-bottom 0.2s ease; }
 .list-reveal > * { overflow: hidden; min-height: 0; }
-.list-reveal.shown { grid-template-rows: 1fr; margin-top: 0.5rem; }
+.list-reveal.shown { grid-template-rows: 1fr; margin-bottom: 0.5rem; }
 /* Plus-Knopf der Einkaufsliste immer deckend, auch wenn noch nichts eingetippt ist */
 .shop-top .add-row button.primary:disabled { opacity: 1; }
 .chips.scroll { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 0.25rem; }

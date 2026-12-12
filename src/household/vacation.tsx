@@ -1,4 +1,5 @@
 import { collection, deleteField, doc, getDocs, updateDoc, writeBatch } from 'firebase/firestore'
+import Icon from '../components/Icon'
 import { useEffect, useState } from 'react'
 import { db } from '../firebase'
 import { useSession, type Vacation } from '../session'
@@ -58,7 +59,7 @@ export function VacationBanner() {
   if (!v || v.resumed || !(vacationActive(v) || vacationUpcoming(v))) return null
   return (
     <button className="hint vacation-banner" onClick={() => navigateTo('haushalt', 'einstellungen')}>
-      🏖️ {vacationActive(v) ? `Urlaub bis ${fmt(v.to)}` : `Urlaub ab ${fmt(v.from)} bis ${fmt(v.to)}`}:{' '}
+      <Icon e="🏖️" /> {vacationActive(v) ? `Urlaub bis ${fmt(v.to)}` : `Urlaub ab ${fmt(v.from)} bis ${fmt(v.to)}`}:{' '}
       {v.pauseReminders ? 'Aufgaben und Erinnerungen pausiert.' : 'Aufgaben pausiert.'} Danach geht es mit dem ersten Tag
       zuhause weiter.
     </button>
@@ -100,7 +101,7 @@ export function VacationCard() {
 
   return (
     <section className="card stack">
-      <h2>🏖️ Urlaub</h2>
+      <h2><Icon e="🏖️" /> Urlaub</h2>
       {current ? (
         <p className="small">
           {vacationActive(current) ? 'Ihr seid im Urlaub' : 'Geplant'}: {fmt(current.from)} bis {fmt(current.to)}.{' '}

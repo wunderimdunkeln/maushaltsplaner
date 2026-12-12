@@ -497,7 +497,7 @@ export default function ShoppingList() {
                         if (l.id !== list.id) void updateDoc(doc(itemsCol, item.id), { list: l.id })
                       }}
                     >
-                      {l.icon} {l.name}
+                      <Icon e={l.icon} /> {l.name}
                     </button>
                   ))}
                 </div>
@@ -526,8 +526,11 @@ export default function ShoppingList() {
 
   return (
     <div className="stack">
-      {/* Eingabe steht oben; die Listen (Supermarkt, Drogerie …) tauchen nur beim Hochscrollen darunter auf */}
+      {/* Die Listen (Supermarkt, Drogerie …) tauchen nur beim Hochscrollen über der Eingabe auf */}
       <div className="shop-top" ref={topRef}>
+      <div className={listsShown ? 'list-reveal shown' : 'list-reveal'} aria-hidden={!listsShown} inert={!listsShown}>
+        <ListChips hid={hid} lists={lists} activeId={list.id} counts={openCounts} items={allItems} onChoose={chooseList} />
+      </div>
       <form className="add-row inline" onSubmit={submit}>
         <input
           placeholder={isMain ? 'Was wird gebraucht? (z. B. 2 l Milch)' : `Was fehlt für ${list.name}?`}
@@ -540,9 +543,6 @@ export default function ShoppingList() {
           +
         </button>
       </form>
-      <div className={listsShown ? 'list-reveal shown' : 'list-reveal'} aria-hidden={!listsShown} inert={!listsShown}>
-        <ListChips hid={hid} lists={lists} activeId={list.id} counts={openCounts} items={allItems} onChoose={chooseList} />
-      </div>
       </div>
       {suggestions.length > 0 && (
         <div className="chips">

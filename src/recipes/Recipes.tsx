@@ -302,7 +302,7 @@ export default function Recipes({ sharedUrl, sharedText, onSharedHandled }: Prop
           </button>
           {recipes.some((r) => r.favorite) && (
             <button className={favOnly ? 'chip active' : 'chip'} onClick={() => setFavOnly(!favOnly)}>
-              ❤️ Favoriten
+              <Icon e="❤️" className="filled" /> Favoriten
             </button>
           )}
           {allCategories.map((c) => (
@@ -325,7 +325,7 @@ export default function Recipes({ sharedUrl, sharedText, onSharedHandled }: Prop
             ) : (
               <div className="noimg"><Icon e="🍲" /></div>
             )}
-            {r.favorite && <span className="fav" aria-label="Lieblingsrezept">❤️</span>}
+            {r.favorite && <span className="fav" aria-label="Lieblingsrezept"><Icon e="❤️" className="filled" /></span>}
             <span className="t">{r.title}</span>
             {(r.totalTime || (sort !== 'title' && r.lastCooked)) && (
               <span className="muted small">

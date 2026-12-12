@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import Icon from '../components/Icon'
 import { createPortal } from 'react-dom'
 import { startTimer } from './timers'
 
@@ -126,7 +127,7 @@ export default function CookMode({ title, steps, ingredients, onClose, onCooked 
                     setStarted(d.label)
                   }}
                 >
-                  ⏱️ {d.label} starten
+                  <Icon e="⏱️" /> {d.label} starten
                 </button>
               ))}
             </div>
