@@ -17,9 +17,11 @@ import {
   plan,
   rentItem,
   resolveKey,
+  salaryKey,
   type FixedItem,
   type FixedSettings,
   type FixedSplit,
+  type KeyFrom,
   type Interval,
   type Transfer,
 } from './fixed'
@@ -64,6 +66,7 @@ export default function FixedCosts() {
     for (const p of plans) for (const [u, c] of Object.entries(p.perPerson)) out[u] = (out[u] ?? 0) + c
     return out
   }, [plans])
+  const roundedSum = Object.values(perPerson).reduce((a, b) => a + b, 0)
 
   async function addTransfer(name: string): Promise<string> {
     const t: Transfer = { id: crypto.randomUUID().slice(0, 8), name }
@@ -80,13 +83,15 @@ export default function FixedCosts() {
         settings={rawSettings}
         rentKey={rentItem(items) ? percentsOf(rentItem(items)!, members) : null}
         items={items}
-        onSave={async (key, keyFrom, transfers) => {
+        onSave={async (key, keyFrom, salaries, transfers) => {
           await updateDoc(householdRef, {
             'costs.fixed.key': key,
             'costs.fixed.keyFrom': keyFrom,
+            'costs.fixed.salaries': salaries,
             'costs.fixed.transfers': transfers,
           })
         }}
+        onRound={(on) => updateDoc(householdRef, { 'costs.fixed.roundEuros': on })}
         onRemoveTransfer={async (id) => {
           await Promise.all(items.filter((i) => i.transferId === id).map((i) => updateDoc(doc(col, i.id), { transferId: null })))
         }}
@@ -123,7 +128,7 @@ export default function FixedCosts() {
     )
   }
 
-  const keyText = `${formatPercents(resolved.key, members)}${resolved.fromRent ? ', wie Miete' : ''}`
+  const keyText = `${formatPercents(resolved.key, members)}${resolved.source === 'rent' ? ', wie Miete' : resolved.source === 'salary' ? ', nach Gehalt' : ''}`
   const who = (uid: string) => (uid === me ? 'Du' : nameOf(uid))
 
   return (
@@ -140,6 +145,12 @@ export default function FixedCosts() {
                 {who(m)}: <strong>{formatEuro(perPerson[m] ?? 0)}</strong>
               </span>
             ))}
+          </p>
+        )}
+        {total > 0 && settings.roundEuros && (
+          <p className="muted small">
+            Auf volle Euro gerundet
+            {roundedSum !== total ? ` – zusammen ${formatEuro(roundedSum)} (${formatEuro(roundedSum - total)} mehr)` : ''}
           </p>
         )}
       </section>
@@ -451,6 +462,7 @@ function FixedSettingsForm({
   rentKey,
   items,
   onSave,
+  onRound,
   onRemoveTransfer,
   onClose,
 }: {
@@ -460,17 +472,30 @@ function FixedSettingsForm({
   settings: FixedSettings
   rentKey: Record<string, number> | null
   items: FixedItem[]
-  onSave: (key: Record<string, number>, keyFrom: 'rent' | 'own', transfers: Transfer[]) => Promise<void>
+  onSave: (key: Record<string, number>, keyFrom: KeyFrom, salaries: Record<string, number>, transfers: Transfer[]) => Promise<void>
+  onRound: (on: boolean) => Promise<void>
   onRemoveTransfer: (id: string) => Promise<void>
   onClose: () => void
 }) {
+  const [round, setRound] = useState(!!settings.roundEuros)
   const [key, setKey] = useState<Record<string, string>>(() => {
     const k = effectiveKey(members, settings.key)
     return Object.fromEntries(members.map((m) => [m, String(Math.round(k[m] * 10) / 10).replace('.', ',')]))
   })
   const [transfers, setTransfers] = useState<Transfer[]>(settings.transfers ?? [])
-  const [keyFrom, setKeyFrom] = useState<'rent' | 'own'>(settings.keyFrom ?? 'rent')
+  const [keyFrom, setKeyFrom] = useState<KeyFrom>(settings.keyFrom ?? 'rent')
   const useRent = keyFrom === 'rent' && !!rentKey
+  const [salaryText, setSalaryText] = useState<Record<string, string>>(() =>
+    Object.fromEntries(members.map((m) => [m, settings.salaries?.[m] ? formatSalary(settings.salaries[m]) : ''])),
+  )
+  const salaries = Object.fromEntries(
+    members.flatMap((m) => {
+      const v = parseSalary(salaryText[m] ?? '')
+      return v === null ? [] : [[m, v]]
+    }),
+  ) as Record<string, number>
+  const fromSalary = salaryKey(members, salaries)
+  const useSalary = keyFrom === 'salary'
   const [newName, setNewName] = useState('')
 
   const keyNums = Object.fromEntries(members.map((m) => [m, Number((key[m] ?? '').replace(',', '.'))]))
@@ -479,10 +504,14 @@ function FixedSettingsForm({
   const transfersOk = transfers.every((t) => t.name.trim())
 
   const { state } = useAutoSave(
-    (keyOk || useRent) && transfersOk
-      ? { key: keyOk ? keyNums : (settings.key ?? {}), keyFrom, transfers: transfers.map((t) => ({ ...t, name: t.name.trim(), to: t.to?.trim() ?? '' })) }
+    (useSalary ? !!fromSalary : keyOk || useRent) && transfersOk
+      ? {
+          key: keyOk && !useSalary ? keyNums : (settings.key ?? {}),
+          keyFrom,
+          salaries: useSalary ? salaries : (settings.salaries ?? {}),
+          transfers: transfers.map((t) => ({ ...t, name: t.name.trim(), to: t.to?.trim() ?? '' })) }
       : null,
-    (v) => onSave(v.key, v.keyFrom, v.transfers),
+    (v) => onSave(v.key, v.keyFrom, v.salaries, v.transfers),
   )
 
   return (
@@ -495,15 +524,18 @@ function FixedSettingsForm({
     >
       <h2>Teilungsschlüssel</h2>
       <p className="muted small">
-        Gilt für alle Posten mit „Schlüssel“. Standard ist die Aufteilung der Miete; einzelne Posten können halbe-halbe
-        oder eigene Prozente haben.
+        Gilt für alle Posten mit „Schlüssel“. Standard ist die Aufteilung der Miete; alternativ nach euren Gehältern
+        oder eigene Prozente. Einzelne Posten können trotzdem halbe-halbe oder eigene Prozente haben.
       </p>
       <div className="segmented">
         <button type="button" className={keyFrom === 'rent' ? 'active' : ''} onClick={() => setKeyFrom('rent')}>
           Wie Miete{rentKey ? ` (${formatPercents(rentKey, members).replace(/ /g, '')})` : ''}
         </button>
+        <button type="button" className={keyFrom === 'salary' ? 'active' : ''} onClick={() => setKeyFrom('salary')}>
+          Nach Gehalt
+        </button>
         <button type="button" className={keyFrom === 'own' ? 'active' : ''} onClick={() => setKeyFrom('own')}>
-          Eigener Schlüssel
+          Eigener
         </button>
       </div>
       {keyFrom === 'rent' && !rentKey && (
@@ -511,7 +543,27 @@ function FixedSettingsForm({
           Noch kein Posten „Miete“ mit eigener Aufteilung angelegt – bis dahin gilt der Schlüssel unten.
         </p>
       )}
-      {!useRent && (
+      {useSalary && (
+        <div className="stack split-list">
+          <p className="muted small">Netto-Gehalt pro Monat – der Schlüssel wird daraus auf volle Prozent gerundet.</p>
+          {members.map((m) => (
+            <div key={m} className="split-row">
+              <span className="split-name">{m === me ? 'Ich' : nameOf(m)}</span>
+              <input
+                className="split-input salary-input"
+                inputMode="decimal"
+                placeholder="0"
+                value={salaryText[m] ?? ''}
+                onChange={(e) => setSalaryText({ ...salaryText, [m]: e.target.value })}
+              />
+              <span className="muted">€</span>
+              <span className="salary-percent">{fromSalary ? `${fromSalary[m]} %` : ''}</span>
+            </div>
+          ))}
+          {!fromSalary && <p className="error small">Bitte für alle ein Gehalt über 0 € eintragen.</p>}
+        </div>
+      )}
+      {!useRent && !useSalary && (
       <div className="stack split-list">
         {members.map((m) => (
           <div key={m} className="split-row">
@@ -536,6 +588,18 @@ function FixedSettingsForm({
         {!keyOk && <p className="error small">Zusammen {keySum} % statt 100 %.</p>}
       </div>
       )}
+
+      <label className="split-row">
+        <input
+          type="checkbox"
+          checked={round}
+          onChange={(e) => {
+            setRound(e.target.checked)
+            void onRound(e.target.checked)
+          }}
+        />
+        <span className="split-name">Beträge auf volle Euro runden (eher ein paar Cent mehr als zu wenig)</span>
+      </label>
 
       <h2>Überweisungen</h2>
       <p className="muted small">
@@ -588,8 +652,17 @@ function FixedSettingsForm({
         </button>
       </div>
 
-      <SaveStatus state={state} invalid={keyOk || useRent ? (transfersOk ? undefined : 'Jede Überweisung braucht einen Namen') : 'Schlüssel muss 100 % ergeben'} />
+      <SaveStatus state={state} invalid={(useSalary ? fromSalary : keyOk || useRent) ? (transfersOk ? undefined : 'Jede Überweisung braucht einen Namen') : useSalary ? 'Gehälter fehlen' : 'Schlüssel muss 100 % ergeben'} />
       <button className="primary">Fertig</button>
     </form>
   )
 }
+
+/** Gehalt als Text: erlaubt „3.200“, „3200,50“ oder „3200 €“ */
+function parseSalary(raw: string): number | null {
+  const t = raw.trim().replace(/\s|€/g, '')
+  return parseAmount(/^\d{1,3}(\.\d{3})+(,\d{0,2})?$/.test(t) ? t.replace(/\./g, '') : t)
+}
+
+const formatSalary = (cents: number) =>
+  (cents / 100).toLocaleString('de-DE', { minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 })

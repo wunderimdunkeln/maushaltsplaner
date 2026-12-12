@@ -24,8 +24,46 @@ export type FixedItem = {
 }
 
 export type Transfer = { id: string; name: string; to?: string }
-/** keyFrom: 'rent' (Standard) = Schlüssel der Miete gilt für alle Posten mit „Schlüssel“, 'own' = eigener Schlüssel */
-export type FixedSettings = { key?: Record<string, number>; keyFrom?: 'rent' | 'own'; transfers?: Transfer[] }
+/**
+ * keyFrom: 'rent' (Standard) = Schlüssel der Miete gilt für alle Posten mit „Schlüssel“, 'own' = eigener Schlüssel,
+ * 'salary' = aus den Gehältern (salaries, Cent pro Monat) auf volle Prozent errechnet
+ */
+export type KeyFrom = 'rent' | 'own' | 'salary'
+export type FixedSettings = {
+  key?: Record<string, number>
+  keyFrom?: KeyFrom
+  salaries?: Record<string, number>
+  transfers?: Transfer[]
+  /** Anteile je Überweisung auf volle Euro runden (Summe eher etwas über als unter dem Betrag) */
+  roundEuros?: boolean
+}
+
+/** Beträge auf volle Euro runden: erst abrunden, dann bei den größten Resten aufrunden, bis der Gesamtbetrag erreicht ist */
+export function roundToEuros(shares: Record<string, number>, total: number): Record<string, number> {
+  const ids = Object.keys(shares)
+  const out = Object.fromEntries(ids.map((u) => [u, Math.floor(shares[u] / 100) * 100]))
+  const byLoss = [...ids].sort((a, b) => shares[b] - out[b] - (shares[a] - out[a]))
+  let sum = ids.reduce((s, u) => s + out[u], 0)
+  for (let i = 0; sum < total && ids.length > 0; i++) {
+    out[byLoss[i % ids.length]] += 100
+    sum += 100
+  }
+  return out
+}
+
+/** Schlüssel im Verhältnis der Gehälter, auf volle Prozent gerundet (Summe immer 100); null, wenn ein Gehalt fehlt */
+export function salaryKey(members: string[], salaries: Record<string, number> | undefined): Record<string, number> | null {
+  if (!salaries || members.length === 0) return null
+  const values = members.map((m) => salaries[m] ?? 0)
+  if (values.some((v) => !(v > 0))) return null
+  const sum = values.reduce((a, b) => a + b, 0)
+  const exact = values.map((v) => (v / sum) * 100)
+  const out = exact.map(Math.floor)
+  // Restprozente an die größten Nachkommareste verteilen
+  const order = exact.map((v, i) => ({ i, r: v - Math.floor(v) })).sort((a, b) => b.r - a.r || a.i - b.i)
+  for (let k = 0; k < 100 - out.reduce((a, b) => a + b, 0); k++) out[order[k % order.length].i]++
+  return Object.fromEntries(members.map((m, i) => [m, out[i]]))
+}
 
 /** Der Mietposten: Titel „Miete“ mit eigener Aufteilung (halbe-halbe oder eigene Prozente) */
 export const rentItem = (items: FixedItem[]) =>
@@ -33,9 +71,14 @@ export const rentItem = (items: FixedItem[]) =>
 
 /** Tatsächlich geltender Teilungsschlüssel und ob er von der Miete kommt */
 export function resolveKey(items: FixedItem[], members: string[], settings: FixedSettings) {
+  if (settings.keyFrom === 'salary') {
+    const key = salaryKey(members, settings.salaries)
+    if (key) return { key, source: 'salary' as const }
+    return { key: effectiveKey(members, settings.key), source: 'own' as const }
+  }
   const rent = rentItem(items)
-  if (settings.keyFrom !== 'own' && rent) return { key: percentsOf(rent, members), fromRent: true }
-  return { key: effectiveKey(members, settings.key), fromRent: false }
+  if (settings.keyFrom !== 'own' && rent) return { key: percentsOf(rent, members), source: 'rent' as const }
+  return { key: effectiveKey(members, settings.key), source: 'own' as const }
 }
 
 export const FIXED_SUGGESTIONS = [
@@ -98,5 +141,6 @@ export function plan(items: FixedItem[], members: string[], settings: FixedSetti
     for (const [uid, c] of Object.entries(monthlyShares(item, members, settings.key)))
       g.perPerson[uid] = (g.perPerson[uid] ?? 0) + c
   }
+  if (settings.roundEuros) for (const g of groups) g.perPerson = roundToEuros(g.perPerson, g.total)
   return groups.filter((g) => g.transfer !== null || g.items.length > 0)
 }

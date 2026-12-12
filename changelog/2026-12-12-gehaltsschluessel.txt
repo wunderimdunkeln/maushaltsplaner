@@ -1,0 +1,2 @@
+Der Kosten-Tab startet jetzt immer in der Übersicht; für die Standardgruppe gibt es dort einen Knopf „+ Ausgabe“.
+Fixkosten: Der Teilungsschlüssel kann jetzt aus euren zwei Gehältern errechnet werden (auf volle Prozent gerundet).

@@ -106,14 +106,8 @@ export default function Costs() {
     return list.map((g, i) => ({ g, i })).sort((a, b) => pos(a.g.id) - pos(b.g.id) || a.i - b.i).map((x) => x.g)
   }, [storedGroups, generalName, generalIcon, generalHidden, hasUngrouped, order])
 
-  // Standardgruppe beim Öffnen des Tabs direkt anzeigen (einmal, sobald die Gruppen geladen sind)
+  // Der Tab startet immer in der Übersicht; die Standardgruppe bekommt dort einen Schnell-Knopf für neue Ausgaben
   const defaultGroup = settings.defaultGroup
-  const openedDefault = useRef(false)
-  useEffect(() => {
-    if (openedDefault.current || storedGroups === null || household === null) return
-    openedDefault.current = true
-    if (defaultGroup && groups.some((g) => g.id === defaultGroup)) setSelected(defaultGroup)
-  }, [storedGroups, household, defaultGroup, groups])
   const group = groups.find((g) => g.id === selected)
   const expenses = useMemo(
     () => (group ? allExpenses.filter((e) => groupIdOf(e) === group.id) : []),
@@ -233,6 +227,10 @@ export default function Costs() {
         onOpen={(id) => {
           setSelected(id)
           setView({ type: 'list' })
+        }}
+        onAddExpense={(id) => {
+          setSelected(id)
+          setView({ type: 'new' })
         }}
         onCreate={async (name, icon, makeDefault) => {
           const ref = await addDoc(collection(db, 'households', hid, 'expenseGroups'), {
