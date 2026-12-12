@@ -1,0 +1,1 @@
+Einkaufsliste: Nach links wischen öffnet eine Schnellbearbeitung für Name und Menge.

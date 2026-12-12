@@ -134,6 +134,12 @@ button.link { border: none; background: none; color: var(--green); }
 .item.swipe.done .label { transition: background-size 0.25s ease; color: var(--muted); }
 .item .qty { font-weight: 700; color: var(--green); margin-right: 0.4rem; white-space: nowrap; }
 .item.checked .qty { color: var(--muted); }
+.item.swipe.left { background: color-mix(in srgb, #3b82f6 10%, var(--card)); }
+.quick-edit { flex: 1; display: flex; gap: 0.4rem; align-items: center; min-width: 0; }
+.quick-edit input { min-width: 0; padding: 0.4rem 0.5rem; }
+.quick-edit input[name='qty'] { flex: 0 0 5.5rem; }
+.quick-edit input[name='itemName'] { flex: 1; }
+.quick-edit .primary { padding: 0.4rem 0.7rem; }
 .item .need { display: block; font-size: 0.75rem; color: var(--muted); margin-top: 0.1rem; }
 .edit-row { width: 100%; display: grid; grid-template-columns: 2fr 1fr; gap: 0.5rem; }
 .edit-row input { width: 100%; min-width: 0; }
