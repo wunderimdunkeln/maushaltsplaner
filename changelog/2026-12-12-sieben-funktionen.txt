@@ -1,0 +1,7 @@
+Rezepte: Lieblingsrezepte mit Herz, „Heute gekocht“ und Sortierung nach „Lange nicht gekocht“
+Rezepte: Kochmodus mit großer Schrift, einem Schritt pro Bildschirm und Eieruhr direkt aus dem Schritt
+Einkauf: mehrere Listen, z. B. Drogerie oder Baumarkt, neben dem Supermarkt
+Urlaub: Aufgaben und Erinnerungen pausieren, danach geht es ohne Überfällig-Stapel weiter
+Haushalt: Pinnwand für kurze Notizen füreinander, mit Benachrichtigung
+Haushalt: Wissen wie WLAN, Verträge und Garantien, mit Erinnerung vor Kündigungsfristen
+Suche über alles: Lupe oben rechts durchsucht Rezepte, Aufgaben, Einkauf, Ausgaben und Notizen

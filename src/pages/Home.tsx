@@ -10,6 +10,7 @@ import { useChangeCounts, type CountedTab } from '../changeCounts'
 import { applyUpdate, checkForUpdate, fetchNewChanges, useUpdateState, type ChangelogEntry } from '../update'
 import ShoppingList from '../shopping/ShoppingList'
 import { useMembers, useSyncMyName } from '../members'
+import { useVacationResume, VacationCard } from '../household/vacation'
 
 const extractUrl = (text: string) => text.match(/https?:\/\/[^\s"'<>]+/)?.[0] ?? ''
 
@@ -17,6 +18,8 @@ const extractUrl = (text: string) => text.match(/https?:\/\/[^\s"'<>]+/)?.[0] ??
 const Recipes = lazy(() => import('../recipes/Recipes'))
 const Tasks = lazy(() => import('../tasks/Tasks'))
 const Costs = lazy(() => import('../costs/Costs'))
+const HouseholdTab = lazy(() => import('../household/HouseholdTab'))
+const Search = lazy(() => import('../search/Search'))
 
 const tabs = [
   { id: 'shopping', label: 'Einkauf', icon: '🛒' },
@@ -329,9 +332,8 @@ function Settings() {
   const update = useUpdateState()
   if (!household) return null
   const updateReady = update === 'available' || update === 'applying'
-  return (
+  const settings = (
     <div className="stack">
-      {updateReady && <UpdateSettings />}
       <section className="card stack">
         <h2>{household.name}</h2>
         <p>Mitglieder: {household.members.length}</p>
@@ -342,6 +344,7 @@ function Settings() {
           </>
         )}
       </section>
+      <VacationCard />
       <NameSettings />
       <AppearanceSettings />
       <PushSettings />
@@ -352,6 +355,21 @@ function Settings() {
         <button onClick={logout}>Abmelden</button>
       </section>
     </div>
+  )
+  return (
+    <div className="stack">
+      {updateReady && <UpdateSettings />}
+      <HouseholdTab settings={settings} />
+    </div>
+  )
+}
+
+function SearchIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
+      <circle cx="10.5" cy="10.5" r="6" />
+      <path d="M15 15l5 5" />
+    </svg>
   )
 }
 
@@ -376,7 +394,12 @@ export default function Home() {
   const [visited, setVisited] = useState(() => new Set<TabId>([tab]))
   // Tippen auf eine Benachrichtigung ändert nur die Adresse (#rezepte usw.): Tab nachziehen
   useEffect(() => {
-    const onHash = () => setTabState(readTabFromHash())
+    const onHash = () => {
+      // auch noch nie geöffnete Tabs laden (z. B. Sprung aus der Suche oder einer Benachrichtigung)
+      const t = readTabFromHash()
+      setTabState(t)
+      setVisited((v) => (v.has(t) ? v : new Set(v).add(t)))
+    }
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
@@ -401,6 +424,8 @@ export default function Home() {
   }
   const { user } = useSession()
   useSyncMyName()
+  useVacationResume()
+  const [searchOpen, setSearchOpen] = useState(false)
   // Geräte-Token aktuell halten, wenn Benachrichtigungen schon erlaubt sind
   useEffect(() => {
     if (!user) return
@@ -441,9 +466,19 @@ export default function Home() {
     <div className="app">
       <header className="topbar">
         <span>{current.label}</span>
+        <span className="topbar-actions">
+          <button className="topbar-btn" aria-label="Suchen" onClick={() => setSearchOpen(true)}>
+            <SearchIcon />
+          </button>
         {/* Eieruhr: im Rezepte-Tab immer, sonst nur solange ein Timer läuft */}
         <EggTimerButton compact={tab !== 'recipes'} />
+        </span>
       </header>
+      {searchOpen && household && (
+        <Suspense fallback={null}>
+          <Search hid={household.id} onClose={() => setSearchOpen(false)} />
+        </Suspense>
+      )}
       <TimerAlarm />
       <main className="content">
         {/* Einmal geöffnete Tabs bleiben im Hintergrund bestehen: Zurückwechseln geht sofort,

@@ -12,7 +12,18 @@ import {
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { auth, db } from './firebase'
 
-export type Household = { id: string; name: string; members: string[]; inviteCode: string }
+/** Zusätzliche Einkaufslisten (die Supermarkt-Liste „main“ gibt es immer) */
+export type ShoppingListInfo = { id: string; name: string; icon: string }
+/** Urlaub: Aufgaben-Erinnerungen pausieren; danach werden Termine einmal nachgezogen (resumed) */
+export type Vacation = { from: string; to: string; pauseReminders: boolean; resumed?: boolean }
+export type Household = {
+  id: string
+  name: string
+  members: string[]
+  inviteCode: string
+  shoppingLists?: ShoppingListInfo[]
+  vacation?: Vacation | null
+}
 type Profile = { displayName: string; householdId?: string }
 
 type Session = {

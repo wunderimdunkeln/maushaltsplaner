@@ -31,6 +31,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const households = await db.collection('households').get()
     for (const household of households.docs) {
       const members: string[] = household.get('members') ?? []
+      // Urlaub: keine Aufgaben-Erinnerungen und keine Nachfragen
+      const vacation = household.get('vacation') as { from?: string; to?: string } | undefined
+      if (vacation?.from && vacation.to && vacation.from <= today && today <= vacation.to) continue
 
       // Mustererkennung: unregelmäßige Aufgaben, die wohl wieder dran wären, einmal pro Muster nachfragen
       const allTasks = (await household.ref.collection('tasks').get()).docs.map((d) => d.data() as Task)

@@ -35,6 +35,8 @@ import {
   type TaskDraft,
 } from './schedule'
 import './tasks.css'
+import { VacationBanner } from '../household/vacation'
+import { useDeepLink } from '../deepLink'
 
 type View = { type: 'list' } | { type: 'new' } | { type: 'edit'; task: Task }
 type Filter = 'all' | string // 'all' oder uid
@@ -70,6 +72,13 @@ export default function Tasks() {
     setMode(m)
     sessionStorage.setItem('tasks-mode', m)
   }
+  // Aus der Suche: #aufgaben/<id> öffnet die Aufgabe, #aufgaben/erinnerungen die Erinnerungen
+  const [openId, setOpenId] = useState<string | null>(null)
+  useDeepLink('aufgaben', (rest) => {
+    if (rest === 'erinnerungen') return pick('reminders')
+    pick('tasks')
+    setOpenId(rest)
+  })
   return (
     <div className="stack">
       <div className="segmented">
@@ -80,16 +89,25 @@ export default function Tasks() {
           Erinnerungen
         </button>
       </div>
-      {mode === 'tasks' ? <TaskList /> : <Reminders />}
+      <VacationBanner />
+      {mode === 'tasks' ? <TaskList openId={openId} onOpened={() => setOpenId(null)} /> : <Reminders />}
     </div>
   )
 }
 
-function TaskList() {
+function TaskList({ openId, onOpened }: { openId: string | null; onOpened: () => void }) {
   const { hid, me, members, nameOf } = useMembers()
   const [tasks, setTasks] = useState<Task[]>([])
   const [log, setLog] = useState<LogEntry[]>([])
   const [view, setView] = useState<View>({ type: 'list' })
+  useEffect(() => {
+    if (!openId) return
+    const t = tasks.find((x) => x.id === openId)
+    if (!t) return // Aufgaben noch nicht geladen
+    setView({ type: 'edit', task: t })
+    onOpened()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openId, tasks])
   const [filter, setFilter] = useState<Filter>('all')
   const [showDone, setShowDone] = useState(false)
   const [showLog, setShowLog] = useState(false)

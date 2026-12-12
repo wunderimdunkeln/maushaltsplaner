@@ -13,6 +13,10 @@ const COLLECTIONS = [
   'taskLog',
   'expenses',
   'expenseGroups',
+  'reminders',
+  'timers',
+  'notes',
+  'infos',
 ] as const
 
 // Zeitstempel als lesbares Datum speichern

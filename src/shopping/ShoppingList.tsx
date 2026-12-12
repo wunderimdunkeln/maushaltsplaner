@@ -14,6 +14,8 @@ import {
 } from 'firebase/firestore'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { db } from '../firebase'
+import ListChips, { MAIN_LIST } from './ListChips'
+import { useDeepLink } from '../deepLink'
 import { noteAdded, noteChecked, noteRemoved } from '../notifications'
 import { useSession } from '../session'
 import { CATEGORIES, categoryOf, guessCategory, normalize, type CategoryId } from './categories'
@@ -31,6 +33,8 @@ type Item = {
   need?: string
   createdBy?: string
   createdAt?: unknown
+  /** Liste, auf der der Artikel steht; fehlt = Supermarkt-Liste */
+  list?: string
 }
 // Gelöschte Artikel, damit „Rückgängig“ sie wiederherstellen kann
 type Removed = { text: string; items: Item[] }
@@ -40,7 +44,7 @@ type HistoryEntry = { id: string; name: string; category: CategoryId; count: num
 export default function ShoppingList() {
   const { household, user, profile } = useSession()
   const hid = household!.id
-  const [items, setItems] = useState<Item[]>([])
+  const [allItems, setItems] = useState<Item[]>([])
   const [history, setHistory] = useState<HistoryEntry[]>([])
   const [text, setText] = useState('')
   const [editing, setEditing] = useState<string | null>(null)
@@ -52,6 +56,24 @@ export default function ShoppingList() {
   const [shopId, setShopId] = useState(() => localStorage.getItem(`mhp-shop-${hid}`) ?? DEFAULT_SHOP.id)
   const [mode, setMode] = useState<SortMode>(() => (localStorage.getItem('mhp-sort') === 'category' ? 'category' : 'route'))
   const [shopMenu, setShopMenu] = useState(false)
+  // Mehrere Listen (Supermarkt, Drogerie, Baumarkt …): gewählte Liste pro Gerät
+  const lists = useMemo(() => [MAIN_LIST, ...(household?.shoppingLists ?? [])], [household?.shoppingLists])
+  const [listChoice, setListChoice] = useState(() => localStorage.getItem(`mhp-list-${hid}`) ?? MAIN_LIST.id)
+  const list = lists.find((l) => l.id === listChoice) ?? MAIN_LIST
+  const isMain = list.id === MAIN_LIST.id
+  const chooseList = (id: string) => {
+    setListChoice(id)
+    setEditing(null)
+    setQuick(null)
+    localStorage.setItem(`mhp-list-${hid}`, id)
+  }
+  useDeepLink('einkauf', chooseList)
+  const items = useMemo(() => allItems.filter((i) => (i.list ?? MAIN_LIST.id) === list.id), [allItems, list.id])
+  const openCounts = useMemo(() => {
+    const c: Record<string, number> = {}
+    for (const i of allItems) if (!i.checked) c[i.list ?? MAIN_LIST.id] = (c[i.list ?? MAIN_LIST.id] ?? 0) + 1
+    return c
+  }, [allItems])
   const quickForm = useRef<HTMLFormElement>(null)
   const quickSent = useRef('')
 
@@ -139,6 +161,7 @@ export default function ShoppingList() {
       await setDoc(doc(itemsCol), {
         name,
         ...(qty && { qty }),
+        ...(!isMain && { list: list.id }),
         category,
         checked: false,
         createdAt: serverTimestamp(),
@@ -155,7 +178,9 @@ export default function ShoppingList() {
 
   function toggle(item: Item) {
     noteChecked(hid, item.name, !item.checked)
-    if (item.checked) forgetCheck(hid)
+    if (!isMain) {
+      // Andere Listen: keine Laufweg-Sortierung
+    } else if (item.checked) forgetCheck(hid)
     else {
       // Abhak-Reihenfolge lernen, damit die Liste beim nächsten Einkauf im Laufweg steht
       const key = itemKey(normalize(item.name))
@@ -425,7 +450,7 @@ export default function ShoppingList() {
                 onBlur={(e) => changeQty(item, e.target.value)}
               />
             </form>
-            {mode === 'route' && (
+            {isMain && mode === 'route' && (
               <>
                 <div className="menu-label">Position im Laden</div>
                 <div className="move-btns">
@@ -434,7 +459,7 @@ export default function ShoppingList() {
                 </div>
               </>
             )}
-            {mode === 'route' && shopList.length > 1 && (
+            {isMain && mode === 'route' && shopList.length > 1 && (
               <>
                 <div className="menu-label">Meist gekauft bei</div>
                 <div className="chips">
@@ -445,6 +470,25 @@ export default function ShoppingList() {
                       onClick={() => buyAt(item, s)}
                     >
                       {s.name}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+            {lists.length > 1 && (
+              <>
+                <div className="menu-label">Liste</div>
+                <div className="chips">
+                  {lists.map((l) => (
+                    <button
+                      key={l.id}
+                      className={l.id === list.id ? 'chip active' : 'chip'}
+                      onClick={() => {
+                        setEditing(null)
+                        if (l.id !== list.id) void updateDoc(doc(itemsCol, item.id), { list: l.id })
+                      }}
+                    >
+                      {l.icon} {l.name}
                     </button>
                   ))}
                 </div>
@@ -473,9 +517,10 @@ export default function ShoppingList() {
 
   return (
     <div className="stack">
+      <ListChips hid={hid} lists={lists} activeId={list.id} counts={openCounts} items={allItems} onChoose={chooseList} />
       <form className="add-row" onSubmit={submit}>
         <input
-          placeholder="Was wird gebraucht? (z. B. 2 l Milch)"
+          placeholder={isMain ? 'Was wird gebraucht? (z. B. 2 l Milch)' : `Was fehlt für ${list.name}?`}
           value={text}
           onChange={(e) => setText(e.target.value)}
           enterKeyHint="done"
@@ -496,6 +541,7 @@ export default function ShoppingList() {
       )}
       {hint && <p className="muted small">{hint}</p>}
 
+      {isMain && (<>
       <div className="segmented compact" role="tablist" aria-label="Sortierung">
         <button className={mode === 'route' ? 'active' : ''} onClick={() => mode !== 'route' && chooseShop(shop.id)}>
           🛒 Nach Laufweg
@@ -535,10 +581,15 @@ export default function ShoppingList() {
           )}
         </div>
       )}
+      </>)}
 
       {open.length === 0 && <p className="muted placeholder">Die Liste ist leer. 🎉</p>}
 
-      {mode === 'route' && open.length > 0 && (
+      {!isMain && open.length > 0 && (
+        <ul className="list card">{open.map((i) => renderRow(i, true))}</ul>
+      )}
+
+      {isMain && mode === 'route' && open.length > 0 && (
         <ul className="list card">
           {tour.map((g, gi) => [
             tour.length > 1 && (
@@ -551,7 +602,7 @@ export default function ShoppingList() {
         </ul>
       )}
 
-      {mode === 'category' && groups.map((g) => (
+      {isMain && mode === 'category' && groups.map((g) => (
         <section key={g.id}>
           <h3 className="group-title">
             {g.icon} {g.label}

@@ -98,13 +98,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     await loadAdmin()
     const uid = await verifyUser(req.headers.authorization)
 
-    const { householdId, added = [], checked = [], costs = [], recipes = [], tasks = [], test = false } = req.body as {
+    const { householdId, added = [], checked = [], costs = [], recipes = [], tasks = [], notes = [], test = false } = req.body as {
       householdId: string
       added?: string[]
       checked?: string[]
       costs?: CostEvent[]
       recipes?: string[]
       tasks?: string[]
+      notes?: string[]
       test?: boolean
     }
     const db = getFirestore()
@@ -131,9 +132,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const costEvents = Array.isArray(costs) ? costs : []
     const recipeNames = Array.isArray(recipes) ? clean(recipes) : []
     const taskNames = Array.isArray(tasks) ? clean(tasks) : []
+    const noteTexts = Array.isArray(notes)
+      ? notes.filter((x): x is string => typeof x === 'string').map((s) => s.slice(0, 120)).slice(0, 10)
+      : []
     if (
       !householdId ||
-      addedNames.length + checkedNames.length + costEvents.length + recipeNames.length + taskNames.length === 0
+      addedNames.length + checkedNames.length + costEvents.length + recipeNames.length + taskNames.length + noteTexts.length === 0
     )
       return res.status(204).end()
 
@@ -149,7 +153,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     let url = '/'
     const costsMsg = costsMessage(who, costEvents)
     const shoppingChanged = addedNames.length + checkedNames.length > 0
-    const kinds = [shoppingChanged, recipeNames.length > 0, taskNames.length > 0].filter(Boolean).length
+    const kinds = [shoppingChanged, recipeNames.length > 0, taskNames.length > 0, noteTexts.length > 0].filter(Boolean).length
     if (costsMsg) {
       ;({ title, body } = costsMsg)
       url = '/#kosten'
@@ -161,9 +165,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         checkedNames.length ? `Abgehakt: ${list(checkedNames)}` : '',
         recipeNames.length ? `Rezepte: ${list(recipeNames)}` : '',
         taskNames.length ? `Aufgaben: ${list(taskNames)}` : '',
+        noteTexts.length ? `Pinnwand: ${noteTexts.join(' · ')}` : '',
       ]
         .filter(Boolean)
         .join('\n')
+    } else if (noteTexts.length) {
+      title = `📌 ${who} hat ${noteTexts.length === 1 ? 'eine Notiz' : `${noteTexts.length} Notizen`} angeheftet`
+      body = noteTexts.join('\n')
+      url = '/#haushalt'
     } else if (recipeNames.length) {
       title =
         recipeNames.length === 1 ? `${who} hat ein neues Rezept angelegt` : `${who} hat ${recipeNames.length} neue Rezepte angelegt`

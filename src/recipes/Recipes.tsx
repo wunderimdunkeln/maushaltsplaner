@@ -2,7 +2,9 @@ import { collection, onSnapshot, orderBy, query } from 'firebase/firestore'
 import { useEffect, useMemo, useState } from 'react'
 import { db } from '../firebase'
 import { useSession } from '../session'
-import { deleteRecipe, importFromUrl, saveRecipe } from './api'
+import { cookedAgo, deleteRecipe, importFromUrl, saveRecipe } from './api'
+import { useDeepLink } from '../deepLink'
+import './cook.css'
 import AddRecipe from './AddRecipe'
 import BulkImport from './BulkImport'
 import MealPlan from './MealPlan'
@@ -18,6 +20,8 @@ type View =
   | { mode: 'plan' }
   | { mode: 'edit'; id?: string; draft: RecipeDraft }
 
+type RecipeSort = 'title' | 'longAgo' | 'recent'
+
 type Props = { sharedUrl?: string; sharedText?: string; onSharedHandled?: () => void }
 
 export default function Recipes({ sharedUrl, sharedText, onSharedHandled }: Props) {
@@ -27,6 +31,12 @@ export default function Recipes({ sharedUrl, sharedText, onSharedHandled }: Prop
   const [view, setView] = useState<View>({ mode: 'list' })
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<string | null>(null)
+  const [favOnly, setFavOnly] = useState(false)
+  const [sort, setSortState] = useState<RecipeSort>(() => (localStorage.getItem('mhp-recipe-sort') as RecipeSort) || 'title')
+  const setSort = (s: RecipeSort) => {
+    setSortState(s)
+    localStorage.setItem('mhp-recipe-sort', s)
+  }
   const [url, setUrl] = useState('')
   const [importing, setImporting] = useState(false)
   const [error, setError] = useState('')
@@ -78,12 +88,25 @@ export default function Recipes({ sharedUrl, sharedText, onSharedHandled }: Prop
   }, [sharedText])
 
   const allCategories = useMemo(() => Array.from(new Set(recipes.flatMap((r) => r.categories))).sort(), [recipes])
+  // Aus der Suche: #rezepte/<id> öffnet das Rezept
+  useDeepLink('rezepte', (id) => setView({ mode: 'view', id }))
+
   const shown = recipes.filter(
     (r) =>
+      (!favOnly || r.favorite) &&
       (!filter || r.categories.includes(filter)) &&
       (!search.trim() ||
         r.title.toLowerCase().includes(search.toLowerCase()) ||
         r.ingredients.some((i) => i.toLowerCase().includes(search.toLowerCase()))),
+  )
+  // Nie gekochte Rezepte zählen bei „Lange nicht gekocht“ als ganz alt
+  const byTitle = (a: Recipe, b: Recipe) => a.title.localeCompare(b.title, 'de')
+  shown.sort((a, b) =>
+    sort === 'longAgo'
+      ? (a.lastCooked ?? '').localeCompare(b.lastCooked ?? '') || byTitle(a, b)
+      : sort === 'recent'
+        ? (b.lastCooked ?? '').localeCompare(a.lastCooked ?? '') || byTitle(a, b)
+        : byTitle(a, b),
   )
 
   const back = (
@@ -231,11 +254,31 @@ export default function Recipes({ sharedUrl, sharedText, onSharedHandled }: Prop
           📅 Wochenplan
         </button>
       )}
-      {allCategories.length > 0 && (
+      {recipes.length > 0 && (
+        <div className="segmented compact" role="radiogroup" aria-label="Sortierung">
+          {(
+            [
+              ['title', 'A–Z'],
+              ['longAgo', 'Lange nicht gekocht'],
+              ['recent', 'Zuletzt gekocht'],
+            ] as const
+          ).map(([id, label]) => (
+            <button key={id} role="radio" aria-checked={sort === id} className={sort === id ? 'active' : ''} onClick={() => setSort(id)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      {(allCategories.length > 0 || recipes.some((r) => r.favorite)) && (
         <div className="chips scroll">
-          <button className={filter === null ? 'chip active' : 'chip'} onClick={() => setFilter(null)}>
+          <button className={filter === null && !favOnly ? 'chip active' : 'chip'} onClick={() => { setFilter(null); setFavOnly(false) }}>
             Alle
           </button>
+          {recipes.some((r) => r.favorite) && (
+            <button className={favOnly ? 'chip active' : 'chip'} onClick={() => setFavOnly(!favOnly)}>
+              ❤️ Favoriten
+            </button>
+          )}
           {allCategories.map((c) => (
             <button key={c} className={filter === c ? 'chip active' : 'chip'} onClick={() => setFilter(filter === c ? null : c)}>
               {c}
@@ -256,8 +299,14 @@ export default function Recipes({ sharedUrl, sharedText, onSharedHandled }: Prop
             ) : (
               <div className="noimg">🍲</div>
             )}
+            {r.favorite && <span className="fav" aria-label="Lieblingsrezept">❤️</span>}
             <span className="t">{r.title}</span>
-            {r.totalTime && <span className="muted small">{r.totalTime}</span>}
+            {(r.totalTime || (sort !== 'title' && r.lastCooked)) && (
+              <span className="muted small">
+                {sort !== 'title' && r.lastCooked ? `gekocht ${cookedAgo(r.lastCooked)}` : r.totalTime}
+              </span>
+            )}
+            {sort !== 'title' && !r.lastCooked && <span className="muted small">noch nie gekocht</span>}
           </button>
         ))}
       </div>
