@@ -1,5 +1,5 @@
 import { doc, getDoc, setDoc } from 'firebase/firestore'
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { db } from '../firebase'
 import { enablePush, pushState, registerDevice, sendTest, type PushState } from '../notifications'
 import { logout, saveDisplayName, useSession } from '../session'
@@ -290,6 +290,20 @@ export default function Home() {
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
+  // Jeder Tab hat seine eigene Scrollposition: beim Wechsel die gemerkte wiederherstellen
+  // (beim ersten Öffnen ganz oben), statt die des vorherigen Tabs zu übernehmen.
+  const scrollPos = useRef(new Map<TabId, number>())
+  const tabRef = useRef(tab)
+  useEffect(() => {
+    const onScroll = () => scrollPos.current.set(tabRef.current, window.scrollY)
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+  useLayoutEffect(() => {
+    if (tabRef.current === tab) return
+    tabRef.current = tab
+    window.scrollTo(0, scrollPos.current.get(tab) ?? 0)
+  }, [tab])
   const setTab = (t: TabId) => {
     setTabState(t)
     setVisited((v) => (v.has(t) ? v : new Set(v).add(t)))

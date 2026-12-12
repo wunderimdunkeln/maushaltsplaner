@@ -1,0 +1,1 @@
+Beim Wechseln der Tabs startet jeder Tab wieder oben (bzw. dort, wo du zuletzt warst), statt halb unter der Kopfzeile.
