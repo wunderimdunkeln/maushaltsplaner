@@ -18,7 +18,7 @@ import { noteAdded, noteChecked, noteRemoved } from '../notifications'
 import { useSession } from '../session'
 import { CATEGORIES, categoryOf, guessCategory, normalize, type CategoryId } from './categories'
 import ShopChips from './ShopChips'
-import SwipeItem from './SwipeItem'
+import SwipeItem from '../components/SwipeItem'
 import { mergeQuantity, splitQuantity } from './quantity'
 import { DEFAULT_SHOP, forgetCheck, homeShop, itemKey, learnCheck, movedValue, routeValue, sortShops, type Shop } from './route'
 

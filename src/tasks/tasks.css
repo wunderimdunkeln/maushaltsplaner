@@ -23,3 +23,5 @@
 .who.me { color: var(--green); font-weight: 600; }
 .task-actions { padding: 0.25rem 0 0.25rem 2.2rem; }
 .group-toggle { padding: 0.4rem 0; font-weight: 600; }
+.quick-edit .quick-date { flex: 0 0 8.5rem; }
+.task-item.swipe.drag .check, .task-item.swipe.done .check { background: color-mix(in srgb, var(--green) calc(var(--strike, 0) * 100%), transparent); }
