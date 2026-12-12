@@ -44,3 +44,8 @@
 .sort-btns .icon-btn { font-size: 1rem; padding: 0.35rem 0.6rem; }
 .sort-btns .icon-btn:disabled { opacity: 0.25; }
 .delete-box { border-top: 1px solid var(--border); padding-top: 0.75rem; }
+.costs-sections button { padding: 0.5rem; }
+.fixed-people { display: flex; justify-content: center; gap: 1.2rem; flex-wrap: wrap; margin: 0; }
+.transfer-line { display: flex; gap: 1rem; flex-wrap: wrap; margin: 0 0 0.4rem; color: var(--muted); }
+.transfer-line strong { color: var(--text); }
+.transfer-edit { border-bottom: 1px solid var(--border); padding-bottom: 0.6rem; gap: 0.4rem; }
