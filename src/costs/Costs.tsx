@@ -31,7 +31,9 @@ import {
 } from './money'
 import GroupForm from './GroupForm'
 import GroupsOverview from './GroupsOverview'
+import FixedCosts from './FixedCosts'
 import { noteCost } from './notify'
+import { useScreenScroll } from './useScreenScroll'
 
 type CostsSettings = {
   order?: string[]
@@ -55,6 +57,10 @@ export default function Costs() {
   const householdRef = doc(db, 'households', hid)
   const [selected, setSelected] = useState<string | null>(null)
   const [view, setView] = useState<View>({ type: 'list' })
+  const [section, setSection] = useState<'groups' | 'fixed'>('groups')
+  // Gruppenliste merkt sich ihre Position (zurück aus einer Ausgabe), alles andere startet oben
+  const screenKey = selected === null ? `overview:${section}` : `${selected}:${view.type}`
+  useScreenScroll(screenKey, selected !== null && view.type === 'list' ? `list:${selected}` : undefined)
 
   useEffect(
     () =>
@@ -194,7 +200,26 @@ export default function Costs() {
   }
 
   if (!group) {
+    const switcher = (
+      <div className="segmented costs-sections">
+        <button className={section === 'groups' ? 'active' : ''} onClick={() => setSection('groups')}>
+          Ausgaben
+        </button>
+        <button className={section === 'fixed' ? 'active' : ''} onClick={() => setSection('fixed')}>
+          Fixkosten
+        </button>
+      </div>
+    )
+    if (section === 'fixed')
+      return (
+        <div className="stack">
+          {switcher}
+          <FixedCosts />
+        </div>
+      )
     return (
+      <div className="stack">
+      {switcher}
       <GroupsOverview
         hid={hid}
         groups={groups}
@@ -219,6 +244,7 @@ export default function Costs() {
           setView({ type: 'list' })
         }}
       />
+      </div>
     )
   }
 

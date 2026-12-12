@@ -58,7 +58,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const result = await getMessaging().sendEachForMulticast({
       tokens: targets.map((t) => t.token),
       data: {
-        title: 'Neue Version vom Maushaltsplaner 🐭',
+        title: 'Neue Version vom Maushalt 🐭',
         body: `${body}\nIm Tab Haushalt auf „Jetzt aktualisieren“ tippen.`,
         url: '/#haushalt',
       },
