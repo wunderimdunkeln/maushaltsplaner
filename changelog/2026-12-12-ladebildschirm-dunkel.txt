@@ -1,0 +1,1 @@
+Der Ladebildschirm beim App-Start passt jetzt zum gewählten Design: im dunklen Design dunkel statt hell.
