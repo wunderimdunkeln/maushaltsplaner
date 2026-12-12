@@ -64,6 +64,40 @@ function TaskReminderToggle({ uid }: { uid: string }) {
   )
 }
 
+// Nachtruhe: in dieser Zeit bekommt die Person keine Benachrichtigungen (users/{uid}.quietHours, geprüft in api/_lib/quiet.ts)
+type Quiet = { enabled: boolean; from: string; to: string }
+const QUIET_DEFAULT: Quiet = { enabled: true, from: '22:00', to: '07:00' }
+function QuietHoursSettings({ uid }: { uid: string }) {
+  const [q, setQ] = useState<Quiet | null>(null)
+  useEffect(() => {
+    getDoc(doc(db, 'users', uid))
+      .then((d) => setQ({ ...QUIET_DEFAULT, ...((d.get('quietHours') as Partial<Quiet> | undefined) ?? {}) }))
+      .catch(() => setQ(QUIET_DEFAULT))
+  }, [uid])
+  if (!q) return null
+  const save = (next: Quiet) => {
+    setQ(next)
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Berlin'
+    setDoc(doc(db, 'users', uid), { quietHours: { ...next, tz } }, { merge: true }).catch(() => {})
+  }
+  return (
+    <div className="stack" style={{ gap: '0.5rem' }}>
+      <label style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', textAlign: 'left' }}>
+        <input type="checkbox" style={{ width: 'auto' }} checked={q.enabled} onChange={(e) => save({ ...q, enabled: e.target.checked })} />
+        <span>Nachtruhe: nachts keine Benachrichtigungen</span>
+      </label>
+      {q.enabled && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <span className="muted">von</span>
+          <input type="time" value={q.from} onChange={(e) => e.target.value && save({ ...q, from: e.target.value })} />
+          <span className="muted">bis</span>
+          <input type="time" value={q.to} onChange={(e) => e.target.value && save({ ...q, to: e.target.value })} />
+        </div>
+      )}
+    </div>
+  )
+}
+
 function PushSettings() {
   const { user } = useSession()
   const { partnerName } = useMembers()
@@ -94,6 +128,7 @@ function PushSettings() {
         <>
           <p className="muted">Aktiv. Du erfährst, wenn sich etwas auf der Einkaufsliste tut, eine Aufgabe fällig ist oder neue Ausgaben eingetragen werden.</p>
           <TaskReminderToggle uid={user!.uid} />
+          <QuietHoursSettings uid={user!.uid} />
           <button
             disabled={busy}
             onClick={async () => {

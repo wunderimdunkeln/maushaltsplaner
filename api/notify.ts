@@ -1,5 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { initAdmin } from './_lib/admin.js'
+import { isQuietNow, type QuietHours } from './_lib/quiet.js'
 import { verifyUser } from './_lib/auth.js'
 // Firebase-Admin wird erst im Handler geladen, damit Ladefehler als lesbare Meldung zurückkommen
 let getFirestore: typeof import('firebase-admin/firestore').getFirestore
@@ -189,6 +190,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const targets: { uid: string; token: string }[] = []
     for (const m of others) {
       const snap = await db.doc(`users/${m}`).get()
+      if (isQuietNow(snap.get('quietHours') as QuietHours | undefined)) continue // Nachtruhe
       for (const token of (snap.get('fcmTokens') as string[] | undefined) ?? []) targets.push({ uid: m, token })
     }
     if (targets.length === 0) return res.status(200).json({ sent: 0 })

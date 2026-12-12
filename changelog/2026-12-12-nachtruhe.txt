@@ -1,0 +1,1 @@
+Nachtruhe: Im Haushalt-Tab lässt sich einstellen, dass nachts keine Benachrichtigungen kommen (Standard 22 bis 7 Uhr, Zeit anpassbar).
