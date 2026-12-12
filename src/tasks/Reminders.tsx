@@ -9,6 +9,7 @@ import { gapToRepeat, patternKey, typicalGap } from '../../api/_lib/patterns'
 import { detectRepeat, nextOccurrence, reminderRepeatLabel, type ReminderRepeat, type ReminderUnit } from '../../api/_lib/reminderSeries'
 import { parseIcs, type IcsEvent } from './ics'
 import { addDays, today } from './schedule'
+import { useBack } from '../backButton'
 
 type Reminder = {
   id: string
@@ -95,6 +96,7 @@ export default function Reminders() {
   const { household } = useSession()
   const dismissed = (household as { reminderPatterns?: Record<string, { never?: boolean }> } | null)?.reminderPatterns ?? {}
   const [view, setView] = useState<View>({ type: 'list' })
+  useBack(view.type !== 'list', () => setView({ type: 'list' }))
   const [error, setError] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
   const now = today()

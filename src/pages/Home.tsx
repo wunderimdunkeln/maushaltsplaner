@@ -12,6 +12,7 @@ import { applyUpdate, checkForUpdate, fetchNewChanges, useUpdateState, type Chan
 import ShoppingList from '../shopping/ShoppingList'
 import { useMembers, useSyncMyName } from '../members'
 import { useVacationResume, VacationCard } from '../household/vacation'
+import { BackScope, installBackButton, replaceUrl, useBack } from '../backButton'
 
 const extractUrl = (text: string) => text.match(/https?:\/\/[^\s"'<>]+/)?.[0] ?? ''
 
@@ -444,12 +445,28 @@ export default function Home() {
   const setTab = (t: TabId) => {
     setTabState(t)
     setVisited((v) => (v.has(t) ? v : new Set(v).add(t)))
-    window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#${TAB_HASH[t]}`)
+    replaceUrl(`${window.location.pathname}${window.location.search}#${TAB_HASH[t]}`)
   }
+  // Zurück-Taste: offene Fenster/Unteransichten schließen, sonst zum Einkauf-Tab; nie die App beenden
+  const setTabRef = useRef(setTab)
+  useLayoutEffect(() => {
+    setTabRef.current = setTab
+  })
+  useEffect(
+    () =>
+      installBackButton(
+        () => tabRef.current,
+        () => {
+          if (tabRef.current !== 'shopping') setTabRef.current('shopping')
+        },
+      ),
+    [],
+  )
   const { user } = useSession()
   useSyncMyName()
   useVacationResume()
   const [searchOpen, setSearchOpen] = useState(false)
+  useBack(searchOpen, () => setSearchOpen(false))
   // Geräte-Token aktuell halten, wenn Benachrichtigungen schon erlaubt sind
   useEffect(() => {
     if (!user) return
@@ -469,7 +486,7 @@ export default function Home() {
             onSharedHandled={() => {
               setSharedUrl('')
               setSharedText('')
-              window.history.replaceState(null, '', '/#rezepte')
+              replaceUrl('/#rezepte')
             }}
           />
         )
@@ -511,7 +528,9 @@ export default function Home() {
           (t) =>
             visited.has(t.id) && (
               <div key={t.id} hidden={t.id !== tab}>
-                <Suspense fallback={<p className="muted placeholder">Lädt …</p>}>{renderTab(t.id)}</Suspense>
+                <BackScope.Provider value={t.id}>
+                  <Suspense fallback={<p className="muted placeholder">Lädt …</p>}>{renderTab(t.id)}</Suspense>
+                </BackScope.Provider>
               </div>
             ),
         )}

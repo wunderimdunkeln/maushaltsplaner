@@ -6,6 +6,7 @@ import { useMembers } from '../members'
 import { SaveStatus, useAutoSave } from '../components/autosave'
 import { addDays, today } from '../tasks/schedule'
 import './household.css'
+import { useBack } from '../backButton'
 
 export type InfoKind = 'wlan' | 'vertrag' | 'wohnung' | 'geraet' | 'sonst'
 export type Info = {
@@ -222,6 +223,7 @@ export default function Knowledge({ openId, onOpened }: { openId?: string | null
   const [open, setOpen] = useState<string | null>(null)
   const [editing, setEditing] = useState<string | 'new' | null>(null)
   const [copied, setCopied] = useState('')
+  useBack(editing !== null, () => setEditing(null))
   const col = collection(db, 'households', hid, 'infos')
 
   useEffect(

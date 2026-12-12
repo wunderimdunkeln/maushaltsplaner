@@ -27,6 +27,7 @@ import {
 } from './fixed'
 import { amountToInput, formatEuro, parseAmount } from './money'
 import { useScreenScroll } from './useScreenScroll'
+import { useBack } from '../backButton'
 
 type View = { type: 'list' } | { type: 'new' } | { type: 'edit'; item: FixedItem } | { type: 'settings' }
 
@@ -39,6 +40,7 @@ export default function FixedCosts() {
   const rawSettings: FixedSettings = useMemo(() => stored ?? {}, [stored])
   const [items, setItems] = useState<FixedItem[]>([])
   const [view, setView] = useState<View>({ type: 'list' })
+  useBack(view.type !== 'list', () => setView({ type: 'list' }))
   useScreenScroll(view.type === 'list' ? 'fixed-list' : `fixed-${view.type}`, view.type === 'list' ? 'fixed-list' : undefined)
 
   const col = collection(db, 'households', hid, 'fixedCosts')

@@ -1,0 +1,1 @@
+Die Zurück-Taste (Android) beendet die App nicht mehr: Sie schließt offene Fenster und Ansichten, wechselt sonst zum Einkauf-Tab und bleibt dort.

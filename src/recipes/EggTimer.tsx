@@ -18,6 +18,7 @@ import {
   type RunningTimer,
   type TimerPreset,
 } from './timers'
+import { useBack } from '../backButton'
 
 // ---------- Ton ----------
 
@@ -168,6 +169,7 @@ export function TimerAlarm() {
 
 export function EggTimerButton({ compact }: { compact?: boolean }) {
   const [open, setOpen] = useState(false)
+  useBack(open, () => setOpen(false))
   const timers = useRunningTimers()
   const now = useNow(timers.length > 0)
   const next = timers.filter((t) => !t.ringing).sort((a, b) => remainingMs(a, now) - remainingMs(b, now))[0]

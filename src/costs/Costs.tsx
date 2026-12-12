@@ -35,6 +35,7 @@ import GroupsOverview from './GroupsOverview'
 import FixedCosts from './FixedCosts'
 import { noteCost } from './notify'
 import { useScreenScroll } from './useScreenScroll'
+import { useBack } from '../backButton'
 
 type CostsSettings = {
   order?: string[]
@@ -59,6 +60,8 @@ export default function Costs() {
   const [selected, setSelected] = useState<string | null>(null)
   const [view, setView] = useState<View>({ type: 'list' })
   const [section, setSection] = useState<'groups' | 'fixed'>('groups')
+  // Zurück-Taste: erst Formular schließen, dann aus der Gruppe zur Übersicht
+  useBack(selected !== null, () => (view.type !== 'list' ? setView({ type: 'list' }) : setSelected(null)))
   // Gruppenliste merkt sich ihre Position (zurück aus einer Ausgabe), alles andere startet oben
   const screenKey = selected === null ? `overview:${section}` : `${selected}:${view.type}`
   useScreenScroll(screenKey, selected !== null && view.type === 'list' ? `list:${selected}` : undefined)

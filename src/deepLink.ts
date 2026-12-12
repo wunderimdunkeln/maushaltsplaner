@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
+import { replaceUrl } from './backButton'
 
 /**
  * Sprung zu einem bestimmten Eintrag über die Adresse, z. B. #rezepte/abc123 (aus der Suche).
@@ -15,7 +16,7 @@ export function useDeepLink(tab: string, open: (rest: string) => void) {
       const h = decodeURIComponent(window.location.hash.slice(1))
       if (!h.startsWith(`${tab}/`)) return
       const rest = h.slice(tab.length + 1)
-      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#${tab}`)
+      replaceUrl(`${window.location.pathname}${window.location.search}#${tab}`)
       if (rest) openRef.current(rest)
     }
     check()
@@ -26,5 +27,9 @@ export function useDeepLink(tab: string, open: (rest: string) => void) {
 
 /** Zu einem Tab (und optional einem Eintrag darin) springen */
 export function navigateTo(tab: string, rest?: string) {
-  window.location.hash = rest ? `${tab}/${encodeURIComponent(rest)}` : tab
+  // ohne neuen Verlaufseintrag, damit die Zurück-Taste nicht durch alte Adressen springt
+  const hash = rest ? `${tab}/${encodeURIComponent(rest)}` : tab
+  const before = window.location.href
+  replaceUrl(`${window.location.pathname}${window.location.search}#${hash}`)
+  window.dispatchEvent(new HashChangeEvent('hashchange', { oldURL: before, newURL: window.location.href }))
 }
