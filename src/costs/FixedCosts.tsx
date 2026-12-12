@@ -66,6 +66,7 @@ export default function FixedCosts() {
     for (const p of plans) for (const [u, c] of Object.entries(p.perPerson)) out[u] = (out[u] ?? 0) + c
     return out
   }, [plans])
+  const roundedSum = Object.values(perPerson).reduce((a, b) => a + b, 0)
 
   async function addTransfer(name: string): Promise<string> {
     const t: Transfer = { id: crypto.randomUUID().slice(0, 8), name }
@@ -90,6 +91,7 @@ export default function FixedCosts() {
             'costs.fixed.transfers': transfers,
           })
         }}
+        onRound={(on) => updateDoc(householdRef, { 'costs.fixed.roundEuros': on })}
         onRemoveTransfer={async (id) => {
           await Promise.all(items.filter((i) => i.transferId === id).map((i) => updateDoc(doc(col, i.id), { transferId: null })))
         }}
@@ -143,6 +145,12 @@ export default function FixedCosts() {
                 {who(m)}: <strong>{formatEuro(perPerson[m] ?? 0)}</strong>
               </span>
             ))}
+          </p>
+        )}
+        {total > 0 && settings.roundEuros && (
+          <p className="muted small">
+            Auf volle Euro gerundet
+            {roundedSum !== total ? ` – zusammen ${formatEuro(roundedSum)} (${formatEuro(roundedSum - total)} mehr)` : ''}
           </p>
         )}
       </section>
@@ -454,6 +462,7 @@ function FixedSettingsForm({
   rentKey,
   items,
   onSave,
+  onRound,
   onRemoveTransfer,
   onClose,
 }: {
@@ -464,9 +473,11 @@ function FixedSettingsForm({
   rentKey: Record<string, number> | null
   items: FixedItem[]
   onSave: (key: Record<string, number>, keyFrom: KeyFrom, salaries: Record<string, number>, transfers: Transfer[]) => Promise<void>
+  onRound: (on: boolean) => Promise<void>
   onRemoveTransfer: (id: string) => Promise<void>
   onClose: () => void
 }) {
+  const [round, setRound] = useState(!!settings.roundEuros)
   const [key, setKey] = useState<Record<string, string>>(() => {
     const k = effectiveKey(members, settings.key)
     return Object.fromEntries(members.map((m) => [m, String(Math.round(k[m] * 10) / 10).replace('.', ',')]))
@@ -577,6 +588,18 @@ function FixedSettingsForm({
         {!keyOk && <p className="error small">Zusammen {keySum} % statt 100 %.</p>}
       </div>
       )}
+
+      <label className="split-row">
+        <input
+          type="checkbox"
+          checked={round}
+          onChange={(e) => {
+            setRound(e.target.checked)
+            void onRound(e.target.checked)
+          }}
+        />
+        <span className="split-name">Beträge auf volle Euro runden (eher ein paar Cent mehr als zu wenig)</span>
+      </label>
 
       <h2>Überweisungen</h2>
       <p className="muted small">

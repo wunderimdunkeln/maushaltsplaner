@@ -34,6 +34,21 @@ export type FixedSettings = {
   keyFrom?: KeyFrom
   salaries?: Record<string, number>
   transfers?: Transfer[]
+  /** Anteile je Überweisung auf volle Euro runden (Summe eher etwas über als unter dem Betrag) */
+  roundEuros?: boolean
+}
+
+/** Beträge auf volle Euro runden: erst abrunden, dann bei den größten Resten aufrunden, bis der Gesamtbetrag erreicht ist */
+export function roundToEuros(shares: Record<string, number>, total: number): Record<string, number> {
+  const ids = Object.keys(shares)
+  const out = Object.fromEntries(ids.map((u) => [u, Math.floor(shares[u] / 100) * 100]))
+  const byLoss = [...ids].sort((a, b) => shares[b] - out[b] - (shares[a] - out[a]))
+  let sum = ids.reduce((s, u) => s + out[u], 0)
+  for (let i = 0; sum < total && ids.length > 0; i++) {
+    out[byLoss[i % ids.length]] += 100
+    sum += 100
+  }
+  return out
 }
 
 /** Schlüssel im Verhältnis der Gehälter, auf volle Prozent gerundet (Summe immer 100); null, wenn ein Gehalt fehlt */
@@ -126,5 +141,6 @@ export function plan(items: FixedItem[], members: string[], settings: FixedSetti
     for (const [uid, c] of Object.entries(monthlyShares(item, members, settings.key)))
       g.perPerson[uid] = (g.perPerson[uid] ?? 0) + c
   }
+  if (settings.roundEuros) for (const g of groups) g.perPerson = roundToEuros(g.perPerson, g.total)
   return groups.filter((g) => g.transfer !== null || g.items.length > 0)
 }

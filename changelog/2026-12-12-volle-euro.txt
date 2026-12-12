@@ -1,0 +1,1 @@
+Fixkosten: Neuer Schalter rundet die Überweisungsbeträge auf volle Euro (lieber ein paar Cent mehr als zu wenig).
