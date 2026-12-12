@@ -2,6 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { initAdmin } from './_lib/admin.js'
 import { verifyUser } from './_lib/auth.js'
 import { isQuietNow, type QuietHours } from './_lib/quiet.js'
+import { checkCron } from './_lib/cron.js'
 
 // Erinnerungen (households/{id}/reminders) zur eingestellten Uhrzeit an alle im Haushalt schicken.
 //
@@ -74,9 +75,9 @@ async function processHousehold(
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   try {
-    const secret = process.env.CRON_SECRET
     const auth = req.headers.authorization ?? ''
-    const byCron = !!secret && auth === `Bearer ${secret}`
+    const cronError = checkCron(req)
+    const byCron = cronError === null
     await initAdmin()
     const { getFirestore } = await import('firebase-admin/firestore')
     const db = getFirestore()
@@ -90,7 +91,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     // Aufruf aus der App: nur den eigenen Haushalt
-    if (req.method !== 'POST') return res.status(401).end()
+    if (req.method !== 'POST') return res.status(401).json({ error: cronError })
     const uid = await verifyUser(auth)
     const { householdId } = (req.body ?? {}) as { householdId?: string }
     if (!householdId) return res.status(400).end()

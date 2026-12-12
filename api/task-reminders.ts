@@ -1,5 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { initAdmin } from './_lib/admin.js'
+import { checkCron } from './_lib/cron.js'
 
 // Tägliche Erinnerung an fällige Haushaltsaufgaben.
 // Wird von Vercel einmal am Morgen aufgerufen (siehe "crons" in vercel.json).
@@ -16,9 +17,8 @@ const list = (names: string[]) => {
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  const secret = process.env.CRON_SECRET
-  if (!secret) return res.status(500).json({ error: 'Umgebungsvariable CRON_SECRET fehlt (Vercel → Environment Variables)' })
-  if (req.headers.authorization !== `Bearer ${secret}`) return res.status(401).end()
+  const cronError = checkCron(req)
+  if (cronError) return res.status(401).json({ error: cronError })
   try {
     await initAdmin()
     const { getFirestore, FieldValue } = await import('firebase-admin/firestore')
