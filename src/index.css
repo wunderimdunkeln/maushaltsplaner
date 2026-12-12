@@ -71,13 +71,14 @@ button.link { border: none; background: none; color: var(--green); }
 .topbar {
   position: sticky;
   top: 0;
+  z-index: 3;
   padding: calc(env(safe-area-inset-top) + 0.75rem) 1rem 0.75rem;
   background: var(--green);
   color: #fff;
   font-weight: 600;
   font-size: 1.15rem;
 }
-.content { flex: 1; padding: 1rem; padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
+.content { flex: 1; padding: 1rem; overflow-anchor: none; padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
 .placeholder { text-align: center; margin-top: 3rem; }
 .tabbar {
   position: fixed;
