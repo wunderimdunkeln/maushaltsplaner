@@ -15,6 +15,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { db } from '../firebase'
 import { noteTask } from '../notifications'
 import { useMembers } from '../members'
+import { useSession } from '../session'
+import { findSuggestions, nextPeople, patternKey, type PatternState, type Suggestion } from '../../api/_lib/patterns'
 import TaskForm from './TaskForm'
 import SwipeItem from '../components/SwipeItem'
 import Reminders from './Reminders'
@@ -100,8 +102,9 @@ function TaskList() {
     () => onSnapshot(collection(db, 'households', hid, 'tasks'), (snap) => setTasks(snap.docs.map((d) => normalize(d.id, d.data())))),
     [hid],
   )
-  // Verlauf der letzten 30 Tage (für "Wer hat wie viel gemacht")
-  const since = addDays(now, -30)
+  // Verlauf des letzten Jahres (Zähler „letzte 30 Tage“ und Mustererkennung)
+  const since = addDays(now, -365)
+  const since30 = addDays(now, -30)
   useEffect(
     () =>
       onSnapshot(
@@ -123,9 +126,43 @@ function TaskList() {
   )
   const counts = useMemo(() => {
     const c: Record<string, number> = Object.fromEntries(members.map((m) => [m, 0]))
-    for (const e of log) if (e.by in c) c[e.by]++
+    for (const e of log) if (e.date >= since30 && e.by in c) c[e.by]++
     return c
-  }, [log, members])
+  }, [log, members, since30])
+  // Unregelmäßige Aufgaben: wann könnte etwas wieder dran sein?
+  const { household } = useSession()
+  const patternStates = (household as { taskPatterns?: Record<string, PatternState> } | null)?.taskPatterns
+  const suggestions = useMemo(() => {
+    const skip = new Set(tasks.filter((t) => !t.done || t.repeat).map((t) => patternKey(t.title)))
+    return findSuggestions(log, now, skip, patternStates ?? {})
+  }, [log, tasks, now, patternStates])
+
+  async function setPattern(key: string, state: PatternState) {
+    await updateDoc(doc(db, 'households', hid), { [`taskPatterns.${key}`]: state })
+  }
+
+  async function acceptSuggestion(sg: Suggestion, recurring: boolean) {
+    const draft: TaskDraft = {
+      title: sg.title,
+      note: '',
+      due: now,
+      repeat: recurring ? { every: sg.every, unit: 'day' } : null,
+      fixedRhythm: false,
+      anchor: null,
+      // Dran ist, wer es beim letzten Mal nicht gemacht hat; bei Wiederholung danach abwechselnd
+      ...(() => {
+        const next = nextPeople(sg, members)
+        if (next.length !== 1) return { assignMode: 'anyone' as const, assignee: null, rotation: [] as string[] }
+        return recurring && members.length > 1
+          ? { assignMode: 'rotate' as const, assignee: next[0], rotation: members }
+          : { assignMode: 'fixed' as const, assignee: next[0], rotation: [] as string[] }
+      })(),
+      createdBy: me,
+    }
+    await addDoc(col, { ...draft, done: false, lastDone: null, createdAt: serverTimestamp() })
+    noteTask(hid, sg.title)
+  }
+
   const myOpenToday = open.filter((t) => t.due && t.due <= now && (t.assignee === me || t.assignMode === 'anyone')).length
 
   function showUndo(u: Undo) {
@@ -228,6 +265,32 @@ function TaskList() {
           </p>
         </section>
       )}
+
+      {suggestions.map((sg) => (
+        <section key={sg.key} className="card stack suggestion">
+          <p className="suggestion-text">
+            💡 <strong>{sg.title}</strong>? Das war zuletzt {agoLabel(sg.last, now)} dran, sonst etwa alle {sg.every} Tage.
+            {members.length > 1 && sg.lastBy && (() => {
+              const next = nextPeople(sg, members)
+              return next.length === 1 ? (next[0] === me ? ' Diesmal wärst du dran.' : ` Diesmal wäre ${nameOf(next[0])} dran.`) : ''
+            })()}
+          </p>
+          <div className="chips">
+            <button className="chip active" onClick={() => acceptSuggestion(sg, false)}>
+              Ja, für heute anlegen
+            </button>
+            <button className="chip" onClick={() => acceptSuggestion(sg, true)}>
+              🔁 Alle {sg.every} Tage anlegen
+            </button>
+            <button className="chip" onClick={() => setPattern(sg.key, { snoozeUntil: addDays(now, Math.max(2, Math.ceil(sg.every / 3))) })}>
+              Später
+            </button>
+            <button className="chip" onClick={() => setPattern(sg.key, { never: true })}>
+              Nicht mehr fragen
+            </button>
+          </div>
+        </section>
+      ))}
 
       <div className="task-toolbar">
         {members.length > 1 ? (

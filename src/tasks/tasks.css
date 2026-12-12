@@ -27,3 +27,5 @@
 .task-item.swipe.drag .check, .task-item.swipe.done .check { background: color-mix(in srgb, var(--green) calc(var(--strike, 0) * 100%), transparent); }
 .reminder-time { font-weight: 700; font-variant-numeric: tabular-nums; min-width: 3.2rem; padding-top: 0.1rem; color: var(--green); }
 .ics-titles { gap: 0.5rem; }
+.suggestion { max-width: none; border-color: var(--green); }
+.suggestion-text { margin: 0; }

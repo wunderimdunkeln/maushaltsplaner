@@ -1,12 +1,13 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { initAdmin } from './_lib/admin.js'
 import { checkCron } from './_lib/cron.js'
+import { findSuggestions, nextPeople, patternKey, type PatternState } from './_lib/patterns.js'
 
 // Tägliche Erinnerung an fällige Haushaltsaufgaben.
 // Wird von Vercel einmal am Morgen aufgerufen (siehe "crons" in vercel.json).
 // Vercel schickt dabei "Authorization: Bearer <CRON_SECRET>" mit, sonst darf niemand die Funktion auslösen.
 
-type Task = { title?: string; due?: string | null; done?: boolean; assignMode?: string; assignee?: string | null }
+type Task = { title?: string; due?: string | null; done?: boolean; assignMode?: string; assignee?: string | null; repeat?: unknown }
 
 // Heutiges Datum in deutscher Zeit, im Format JJJJ-MM-TT wie in den Aufgaben
 const todayBerlin = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date())
@@ -30,9 +31,44 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const households = await db.collection('households').get()
     for (const household of households.docs) {
       const members: string[] = household.get('members') ?? []
-      const due = (await household.ref.collection('tasks').where('due', '<=', today).get()).docs
-        .map((d) => d.data() as Task)
-        .filter((t) => !t.done && t.due)
+
+      // Mustererkennung: unregelmäßige Aufgaben, die wohl wieder dran wären, einmal pro Muster nachfragen
+      const allTasks = (await household.ref.collection('tasks').get()).docs.map((d) => d.data() as Task)
+      const since = new Date(Date.parse(`${today}T12:00:00Z`) - 365 * 86_400_000).toISOString().slice(0, 10)
+      const log = (await household.ref.collection('taskLog').where('date', '>=', since).get()).docs.map((d) => ({
+        title: String(d.get('title') ?? ''),
+        date: String(d.get('date') ?? ''),
+        by: d.get('by') as string | undefined,
+      }))
+      const states = (household.get('taskPatterns') as Record<string, PatternState> | undefined) ?? {}
+      const skip = new Set(allTasks.filter((t) => !t.done || t.repeat).map((t) => patternKey(t.title ?? '')))
+      const ask = findSuggestions(log, today, skip, states).filter((sg) => {
+        const asked = states[sg.key]?.askedOn
+        // Erneut fragen frühestens nach einem Drittel des üblichen Abstands
+        return !asked || Date.parse(today) - Date.parse(asked) >= Math.max(2, Math.ceil(sg.every / 3)) * 86_400_000
+      })
+      for (const sg of ask) {
+        // Nur die Person fragen, die es beim letzten Mal nicht erledigt hat
+        for (const uid of nextPeople(sg, members)) {
+          const profile = await db.doc(`users/${uid}`).get()
+          if (profile.get('taskReminders') === false) continue
+          const tokens = (profile.get('fcmTokens') as string[] | undefined) ?? []
+          if (!tokens.length) continue
+          const r = await getMessaging().sendEachForMulticast({
+            tokens,
+            data: {
+              title: `💡 Bald wieder: ${sg.title}?`,
+              body: `Diesmal wärst du dran – sonst etwa alle ${sg.every} Tage. Tippe, um es anzulegen.`,
+              url: '/#aufgaben',
+            },
+            webpush: { headers: { Urgency: 'normal', TTL: '43200' } },
+          })
+          sent += r.successCount
+        }
+        await household.ref.update({ [`taskPatterns.${sg.key}.askedOn`]: today })
+      }
+
+      const due = allTasks.filter((t) => !t.done && t.due && t.due <= today)
       if (!due.length) continue
 
       for (const uid of members) {
