@@ -1,3 +1,4 @@
+import Icon from '../components/Icon'
 import { useRef, useState } from 'react'
 import { shrinkImage } from './images'
 import { SaveStatus, useAutoSave } from '../components/autosave'
@@ -69,7 +70,7 @@ export default function RecipeEditor({ initial, allCategories, onSave, onAutoSav
         <input ref={photoInput} type="file" accept="image/*" hidden onChange={(e) => pickPhoto(e.target.files?.[0])} />
         <div className="add-row inline">
           <button type="button" disabled={photoBusy} onClick={() => photoInput.current?.click()}>
-            {photoBusy ? '…' : d.imageUrl ? '📷 Anderes Foto' : '📷 Foto wählen'}
+            {photoBusy ? '…' : <><Icon e="📷" /> {d.imageUrl ? 'Anderes Foto' : 'Foto wählen'}</>}
           </button>
           {d.imageUrl && (
             <button type="button" onClick={() => set('imageUrl', '')}>

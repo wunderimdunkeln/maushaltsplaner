@@ -1,4 +1,5 @@
-import { collection, onSnapshot, orderBy, query } from 'firebase/firestore'
+import Icon from '../components/Icon'
+import { collection, onSnapshot } from 'firebase/firestore'
 import { useEffect, useMemo, useState } from 'react'
 import { db } from '../firebase'
 import { useSession } from '../session'
@@ -45,8 +46,13 @@ export default function Recipes({ sharedUrl, sharedText, onSharedHandled }: Prop
 
   useEffect(
     () =>
-      onSnapshot(query(collection(db, 'households', hid, 'recipes'), orderBy('title')), (snap) =>
-        setRecipes(snap.docs.map((d) => ({ id: d.id, notes: '', ...d.data() }) as Recipe)),
+      // Ohne orderBy, damit Firestore den Listener mit den Tab-Zählern teilt (Rezepte samt Fotos nur einmal laden)
+      onSnapshot(collection(db, 'households', hid, 'recipes'), (snap) =>
+        setRecipes(
+          snap.docs
+            .map((d) => ({ id: d.id, notes: '', ...d.data() }) as Recipe)
+            .sort((a, b) => (a.title ?? '').localeCompare(b.title ?? '', 'de', { sensitivity: 'base' })),
+        ),
       ),
     [hid],
   )
@@ -235,7 +241,7 @@ export default function Recipes({ sharedUrl, sharedText, onSharedHandled }: Prop
             setView({ mode: 'bulk', drafts })
           }}
         />
-        <button onClick={() => { setHint(''); setView({ mode: 'edit', draft: emptyDraft() }) }}>✏️ Selbst eingeben</button>
+        <button onClick={() => { setHint(''); setView({ mode: 'edit', draft: emptyDraft() }) }}><Icon e="✏" /> Selbst eingeben</button>
       </div>
     )
   }
@@ -251,7 +257,7 @@ export default function Recipes({ sharedUrl, sharedText, onSharedHandled }: Prop
       </div>
       {recipes.length > 0 && (
         <button className="plan-open" onClick={() => setView({ mode: 'plan' })}>
-          📅 Wochenplan
+          <Icon e="📅" /> Wochenplan
         </button>
       )}
       {recipes.length > 0 && (
@@ -295,9 +301,9 @@ export default function Recipes({ sharedUrl, sharedText, onSharedHandled }: Prop
         {shown.map((r) => (
           <button key={r.id} className="recipe-card" onClick={() => setView({ mode: 'view', id: r.id })}>
             {r.imageUrl ? (
-              <img src={r.imageUrl} alt="" loading="lazy" referrerPolicy="no-referrer" />
+              <img src={r.imageUrl} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
             ) : (
-              <div className="noimg">🍲</div>
+              <div className="noimg"><Icon e="🍲" /></div>
             )}
             {r.favorite && <span className="fav" aria-label="Lieblingsrezept">❤️</span>}
             <span className="t">{r.title}</span>

@@ -1,3 +1,4 @@
+import { useIconText } from '../components/Icon'
 import { collection, doc, serverTimestamp, writeBatch } from 'firebase/firestore'
 import { useMemo, useState, type ChangeEvent } from 'react'
 import { db } from '../firebase'
@@ -47,6 +48,7 @@ function guessMapping(people: string[], members: string[], nameOf: (uid: string)
 }
 
 export default function SplitwiseImport({ hid, me, members, nameOf, groups, existing, onDone, onCancel }: Props) {
+  const iconText = useIconText()
   const [file, setFile] = useState<SplitwiseFile | null>(null)
   const [error, setError] = useState('')
   const [mapping, setMapping] = useState<string[]>([])
@@ -187,7 +189,7 @@ export default function SplitwiseImport({ hid, me, members, nameOf, groups, exis
             <option value={NEW}>Neue Gruppe anlegen</option>
             {groups.map((g) => (
               <option key={g.id} value={g.id}>
-                {g.icon} {g.name}
+                {iconText(g.icon, g.name)}
               </option>
             ))}
           </select>

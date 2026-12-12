@@ -117,7 +117,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (!tokens.length) return res.status(200).json({ tokens: 0, sent: 0, errors: ['Kein Gerät registriert'] })
       const r = await getMessaging().sendEachForMulticast({
         tokens,
-        data: { title: 'Test vom Maushaltsplaner', body: 'Benachrichtigungen funktionieren 🐭', url: '/' },
+        data: { title: 'Test vom Maushalt', body: 'Benachrichtigungen funktionieren 🐭', url: '/' },
         webpush: { headers: { Urgency: 'high', TTL: '600' } },
       })
       return res.status(200).json({

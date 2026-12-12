@@ -1,11 +1,10 @@
+import Icon from '../components/Icon'
 import {
   addDoc,
   collection,
   deleteDoc,
   doc,
   onSnapshot,
-  orderBy,
-  query,
   serverTimestamp,
   updateDoc,
   writeBatch,
@@ -14,6 +13,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { db } from '../firebase'
 import { useMembers } from '../members'
 import { useSession } from '../session'
+import { ESTIMATE, millis } from '../sorting'
 import './costs.css'
 import ExpenseForm, { type ExpenseDraft } from './ExpenseForm'
 import {
@@ -32,7 +32,9 @@ import {
 } from './money'
 import GroupForm from './GroupForm'
 import GroupsOverview from './GroupsOverview'
+import FixedCosts from './FixedCosts'
 import { noteCost } from './notify'
+import { useScreenScroll } from './useScreenScroll'
 
 type CostsSettings = {
   order?: string[]
@@ -56,17 +58,22 @@ export default function Costs() {
   const householdRef = doc(db, 'households', hid)
   const [selected, setSelected] = useState<string | null>(null)
   const [view, setView] = useState<View>({ type: 'list' })
+  const [section, setSection] = useState<'groups' | 'fixed'>('groups')
+  // Gruppenliste merkt sich ihre Position (zurück aus einer Ausgabe), alles andere startet oben
+  const screenKey = selected === null ? `overview:${section}` : `${selected}:${view.type}`
+  useScreenScroll(screenKey, selected !== null && view.type === 'list' ? `list:${selected}` : undefined)
 
   useEffect(
     () =>
-      onSnapshot(query(collection(db, 'households', hid, 'expenses'), orderBy('date', 'desc')), (snap) =>
+      onSnapshot(collection(db, 'households', hid, 'expenses'), (snap) =>
         setExpenses(
-          snap.docs.map((d) => {
-            const data = d.data()
-            return { id: d.id, ...data, _created: data.createdAt?.toMillis?.() ?? Date.now() } as Expense & {
-              _created: number
-            }
-          }).sort((a, b) => (a.date === b.date ? b._created - a._created : 0)),
+          snap.docs
+            .map((d) => {
+              const data = d.data(ESTIMATE)
+              return { id: d.id, ...data, _created: millis(data.createdAt) } as Expense & { _created: number }
+            })
+            // Neueste zuerst: nach Datum, am selben Tag nach Erfassungszeit
+            .sort((a, b) => (a.date === b.date ? b._created - a._created : a.date < b.date ? 1 : -1)),
         ),
       ),
     [hid],
@@ -74,8 +81,12 @@ export default function Costs() {
 
   useEffect(
     () =>
-      onSnapshot(query(collection(db, 'households', hid, 'expenseGroups'), orderBy('createdAt')), (snap) =>
-        setGroups(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as ExpenseGroup)),
+      onSnapshot(collection(db, 'households', hid, 'expenseGroups'), (snap) =>
+        setGroups(
+          snap.docs
+            .map((d) => ({ id: d.id, ...d.data(ESTIMATE) }) as ExpenseGroup & { createdAt?: unknown })
+            .sort((a, b) => millis(a.createdAt) - millis(b.createdAt)),
+        ),
       ),
     [hid],
   )
@@ -190,7 +201,26 @@ export default function Costs() {
   }
 
   if (!group) {
+    const switcher = (
+      <div className="segmented costs-sections">
+        <button className={section === 'groups' ? 'active' : ''} onClick={() => setSection('groups')}>
+          Ausgaben
+        </button>
+        <button className={section === 'fixed' ? 'active' : ''} onClick={() => setSection('fixed')}>
+          Fixkosten
+        </button>
+      </div>
+    )
+    if (section === 'fixed')
+      return (
+        <div className="stack">
+          {switcher}
+          <FixedCosts />
+        </div>
+      )
     return (
+      <div className="stack">
+      {switcher}
       <GroupsOverview
         hid={hid}
         groups={groups}
@@ -215,6 +245,7 @@ export default function Costs() {
           setView({ type: 'list' })
         }}
       />
+      </div>
     )
   }
 
@@ -298,7 +329,7 @@ export default function Costs() {
           ‹ Alle Gruppen
         </button>
         <h2 className="group-nav-title">
-          {group.icon} {group.name}
+          <Icon e={group.icon} /> {group.name}
         </h2>
         <button className="icon-btn" aria-label="Gruppe bearbeiten" onClick={() => setView({ type: 'group-edit' })}>
           ⋯
@@ -306,7 +337,7 @@ export default function Costs() {
       </div>
       <section className="card stack balance-card">
         {transfers.length === 0 ? (
-          <p className="balance-text">Alles ausgeglichen 🎉</p>
+          <p className="balance-text">Alles ausgeglichen <Icon e="🎉" /></p>
         ) : (
           transfers.map((t) => (
             <div key={`${t.from}-${t.to}`} className="stack">
@@ -349,7 +380,7 @@ export default function Costs() {
                 const to = Object.keys(e.shares)[0]
                 return (
                   <li key={e.id} className="item expense settlement">
-                    <span className="exp-icon">🤝</span>
+                    <span className="exp-icon"><Icon e="🤝" /></span>
                     <span className="exp-main">
                       <span>
                         {who(e.paidBy)} {e.paidBy === me ? 'hast' : 'hat'} {to === me ? 'dir' : nameOf(to)}{' '}
@@ -365,7 +396,7 @@ export default function Costs() {
               const mine = e.paidBy === me ? e.amount - myShare : -myShare
               return (
                 <li key={e.id} className="item expense" onClick={() => setView({ type: 'edit', expense: e })}>
-                  <span className="exp-icon">{categoryOf(e.category).icon}</span>
+                  <span className="exp-icon"><Icon e={categoryOf(e.category).icon} /></span>
                   <span className="exp-main">
                     <span>{e.title}</span>
                     <span className="muted small">

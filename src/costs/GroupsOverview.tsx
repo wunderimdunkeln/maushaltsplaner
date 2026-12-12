@@ -1,6 +1,8 @@
+import Icon from '../components/Icon'
 import { useMemo, useState } from 'react'
 import GroupForm from './GroupForm'
 import SplitwiseImport from './SplitwiseImport'
+import { useScreenScroll } from './useScreenScroll'
 import { balances, formatEuro, groupIdOf, settleUp, type Expense, type ExpenseGroup } from './money'
 
 type Props = {
@@ -20,6 +22,7 @@ export default function GroupsOverview({ hid, groups, defaultGroup, onReorder, e
   const [creating, setCreating] = useState(false)
   const [importing, setImporting] = useState(false)
   const [sorting, setSorting] = useState(false)
+  useScreenScroll(importing ? 'import' : creating ? 'create' : 'overview')
 
   function move(index: number, delta: number) {
     const ids = groups.map((g) => g.id)
@@ -64,7 +67,7 @@ export default function GroupsOverview({ hid, groups, defaultGroup, onReorder, e
       <section className="card stack balance-card">
         <p className="muted small">Über alle Gruppen</p>
         {total.length === 0 ? (
-          <p className="balance-text">Alles ausgeglichen 🎉</p>
+          <p className="balance-text">Alles ausgeglichen <Icon e="🎉" /></p>
         ) : (
           total.map((t) => (
             <p key={`${t.from}-${t.to}`} className="balance-text">
@@ -89,11 +92,11 @@ export default function GroupsOverview({ hid, groups, defaultGroup, onReorder, e
       <ul className="list card">
         {perGroup.map(({ group, count, mine, spent }, index) => (
           <li key={group.id} className="item expense" onClick={() => !sorting && onOpen(group.id)}>
-            <span className="exp-icon">{group.icon}</span>
+            <span className="exp-icon"><Icon e={group.icon} /></span>
             <span className="exp-main">
               <span>
                 {group.name}
-                {defaultGroup === group.id && <span className="muted small"> · ⭐ Standard</span>}
+                {defaultGroup === group.id && <span className="muted small"> · <Icon e="⭐" /> Standard</span>}
               </span>
               <span className="muted small">
                 {count === 0 ? 'Noch keine Ausgaben' : `${count} ${count === 1 ? 'Ausgabe' : 'Ausgaben'} · ${formatEuro(spent)}`}
@@ -143,7 +146,7 @@ export default function GroupsOverview({ hid, groups, defaultGroup, onReorder, e
       )}
       {!sorting && <button onClick={() => setCreating(true)}>+ Neue Gruppe</button>}
       <button className="link small" onClick={() => setImporting(true)}>
-        📥 Aus Splitwise importieren
+        <Icon e="📥" /> Aus Splitwise importieren
       </button>
     </div>
   )

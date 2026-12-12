@@ -77,7 +77,7 @@ export default function Login() {
   return (
     <main className="center">
       <img src="/icon-192-v3.png" alt="" width={80} height={80} />
-      <h1>Maushaltsplaner</h1>
+      <h1>Maushalt</h1>
       <form className="card stack" onSubmit={submit}>
         {mode === 'register' && (
           <input placeholder="Dein Name" value={name} onChange={(e) => setName(e.target.value)} />

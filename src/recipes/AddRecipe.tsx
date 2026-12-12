@@ -1,3 +1,4 @@
+import Icon from '../components/Icon'
 import { useRef, useState } from 'react'
 import { parseRecipeText } from './textParser'
 import type { RecipeDraft } from './types'
@@ -87,7 +88,7 @@ export default function AddRecipe({ onDraft, onMany, initialText = '' }: Props) 
           onChange={(e) => fromScreenshots(e.target.files)}
         />
         <button className="primary" disabled={ocrProgress !== null} onClick={() => shotInput.current?.click()}>
-          {ocrProgress === null ? '📷 Bilder auswählen' : `Text wird erkannt … ${ocrProgress} %`}
+          {ocrProgress === null ? <><Icon e="📷" /> Bilder auswählen</> : `Text wird erkannt … ${ocrProgress} %`}
         </button>
         {ocrProgress !== null && (
           <div className="progress" aria-hidden>
@@ -109,7 +110,7 @@ export default function AddRecipe({ onDraft, onMany, initialText = '' }: Props) 
           onChange={(e) => fromFile(e.target.files)}
         />
         <button disabled={fileBusy} onClick={() => fileInput.current?.click()}>
-          {fileBusy ? 'Datei wird gelesen …' : '📁 Datei auswählen'}
+          {fileBusy ? 'Datei wird gelesen …' : <><Icon e="📁" /> Datei auswählen</>}
         </button>
         <button className="link small" onClick={() => setShowApps(!showApps)}>
           {showApps ? 'Hilfe ausblenden' : 'Wie exportiere ich aus meiner App?'}

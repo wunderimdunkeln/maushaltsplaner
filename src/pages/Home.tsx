@@ -5,7 +5,8 @@ import { db } from '../firebase'
 import { enablePush, pushState, registerDevice, sendTest, type PushState } from '../notifications'
 import { logout, saveDisplayName, useSession } from '../session'
 import TabIcon from '../components/TabIcon'
-import { ACCENTS, getAccent, getMode, setAccent, setMode, type Mode } from '../theme'
+import { ACCENTS, getAccent, getMode, setAccent, setIconStyle, setMode, type IconStyle, type Mode } from '../theme'
+import Icon, { LineIcon, useIconStyle } from '../components/Icon'
 import { useChangeCounts, type CountedTab } from '../changeCounts'
 import { applyUpdate, checkForUpdate, fetchNewChanges, useUpdateState, type ChangelogEntry } from '../update'
 import ShoppingList from '../shopping/ShoppingList'
@@ -175,11 +176,17 @@ function PushSettings() {
 function AppearanceSettings() {
   const [mode, setModeState] = useState<Mode>(getMode)
   const [accent, setAccentState] = useState(getAccent)
-  const modes: { id: Mode; label: string }[] = [
-    { id: 'light', label: '☀️ Hell' },
-    { id: 'dark', label: '🌙 Dunkel' },
-    { id: 'system', label: '📱 System' },
+  const iconStyle = useIconStyle()
+  const modes: { id: Mode; label: string; icon: string }[] = [
+    { id: 'light', label: 'Hell', icon: '☀️' },
+    { id: 'dark', label: 'Dunkel', icon: '🌙' },
+    { id: 'system', label: 'System', icon: '📱' },
   ]
+  const iconStyles: { id: IconStyle; label: string }[] = [
+    { id: 'color', label: 'Bunt' },
+    { id: 'line', label: 'Reduziert' },
+  ]
+  const preview = ['🥦', '🥖', '🧀', '🥤', '🧻']
   return (
     <section className="card stack">
       <h2>Darstellung</h2>
@@ -195,7 +202,24 @@ function AppearanceSettings() {
               setModeState(m.id)
             }}
           >
-            {m.label}
+            <Icon e={m.icon} /> {m.label}
+          </button>
+        ))}
+      </div>
+      <p className="muted small">Symbole</p>
+      <div className="segmented icon-style" role="radiogroup" aria-label="Symbolstil">
+        {iconStyles.map((s) => (
+          <button
+            key={s.id}
+            role="radio"
+            aria-checked={iconStyle === s.id}
+            className={iconStyle === s.id ? 'active' : ''}
+            onClick={() => setIconStyle(s.id)}
+          >
+            <span className="icon-preview" aria-hidden="true">
+              {preview.map((e) => (s.id === 'line' ? <LineIcon key={e} emoji={e} /> : <span key={e}>{e}</span>))}
+            </span>
+            {s.label}
           </button>
         ))}
       </div>

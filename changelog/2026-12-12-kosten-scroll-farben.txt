@@ -1,0 +1,2 @@
+Kosten: Gruppen, Ausgaben und Formulare starten oben statt halb hinter der Kopfzeile; zurück zur Liste landet man wieder an derselben Stelle.
+Kosten: Was du bekommst, steht in gedämpftem Grün, was du schuldest, in gedämpftem Rot.

@@ -46,3 +46,22 @@ export function setAccent(id: string) {
 media.addEventListener('change', () => {
   if (getMode() === 'system') applyTheme()
 })
+
+// Symbolstil: bunte Emojis oder reduzierte Linien-Symbole (pro Gerät)
+export type IconStyle = 'color' | 'line'
+const ICON_KEY = 'mhp-theme-icons'
+const iconListeners = new Set<() => void>()
+
+export const getIconStyle = (): IconStyle => (localStorage.getItem(ICON_KEY) === 'line' ? 'line' : 'color')
+
+export function setIconStyle(style: IconStyle) {
+  localStorage.setItem(ICON_KEY, style)
+  iconListeners.forEach((l) => l())
+}
+
+export function subscribeIconStyle(listener: () => void) {
+  iconListeners.add(listener)
+  return () => {
+    iconListeners.delete(listener)
+  }
+}

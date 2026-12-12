@@ -1,0 +1,5 @@
+Erinnerungen lassen sich wiederholen: täglich, wöchentlich, alle 2 Wochen, monatlich, jährlich oder im eigenen Rhythmus.
+Der Kalender-Import legt pro Abfuhrart eine Serie an statt vieler Einzel-Erinnerungen. Titel und Uhrzeit gelten für alle Termine.
+Bei einer Serie kannst du nur den nächsten Termin überspringen oder die ganze Serie löschen.
+Die App erkennt Einzel-Erinnerungen mit gleichem Titel und bietet an, sie zu einer Serie zusammenzufassen oder zu wiederholen.
+Importierte Kalender lassen sich mit einem Knopf komplett löschen.
