@@ -1,0 +1,2 @@
+Neu im Aufgaben-Tab: Erinnerungen mit Titel, Datum und Uhrzeit, die alle im Haushalt benachrichtigen.
+Kalenderdateien (.ics), z. B. der Abfuhrkalender, lassen sich importieren und werden zu Erinnerungen.

@@ -23,3 +23,5 @@
 .who.me { color: var(--green); font-weight: 600; }
 .task-actions { padding: 0.25rem 0 0.25rem 2.2rem; }
 .group-toggle { padding: 0.4rem 0; font-weight: 600; }
+.reminder-time { font-weight: 700; font-variant-numeric: tabular-nums; min-width: 3.2rem; padding-top: 0.1rem; color: var(--green); }
+.ics-titles { gap: 0.5rem; }

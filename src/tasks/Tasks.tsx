@@ -16,6 +16,7 @@ import { db } from '../firebase'
 import { noteTask } from '../notifications'
 import { useMembers } from '../members'
 import TaskForm from './TaskForm'
+import Reminders from './Reminders'
 import {
   addDays,
   agoLabel,
@@ -56,6 +57,29 @@ function normalize(id: string, d: Record<string, unknown>): Task {
 }
 
 export default function Tasks() {
+  const [mode, setMode] = useState<'tasks' | 'reminders'>(() =>
+    sessionStorage.getItem('tasks-mode') === 'reminders' ? 'reminders' : 'tasks',
+  )
+  const pick = (m: 'tasks' | 'reminders') => {
+    setMode(m)
+    sessionStorage.setItem('tasks-mode', m)
+  }
+  return (
+    <div className="stack">
+      <div className="segmented">
+        <button className={mode === 'tasks' ? 'active' : ''} onClick={() => pick('tasks')}>
+          Aufgaben
+        </button>
+        <button className={mode === 'reminders' ? 'active' : ''} onClick={() => pick('reminders')}>
+          Erinnerungen
+        </button>
+      </div>
+      {mode === 'tasks' ? <TaskList /> : <Reminders />}
+    </div>
+  )
+}
+
+function TaskList() {
   const { hid, me, members, nameOf } = useMembers()
   const [tasks, setTasks] = useState<Task[]>([])
   const [log, setLog] = useState<LogEntry[]>([])
