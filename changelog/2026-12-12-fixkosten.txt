@@ -1,1 +1,2 @@
 Kosten: neuer Bereich „Fixkosten“ für Miete, Lebensmittel, Strom & Co. – nach festem Teilungsschlüssel aufgeteilt und getrennten Überweisungen zugeordnet.
+Fixkosten: Die Aufteilung der Miete gilt automatisch als Schlüssel für alle anderen Posten, bei Bedarf umstellbar.

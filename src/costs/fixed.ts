@@ -24,7 +24,19 @@ export type FixedItem = {
 }
 
 export type Transfer = { id: string; name: string; to?: string }
-export type FixedSettings = { key?: Record<string, number>; transfers?: Transfer[] }
+/** keyFrom: 'rent' (Standard) = Schlüssel der Miete gilt für alle Posten mit „Schlüssel“, 'own' = eigener Schlüssel */
+export type FixedSettings = { key?: Record<string, number>; keyFrom?: 'rent' | 'own'; transfers?: Transfer[] }
+
+/** Der Mietposten: Titel „Miete“ mit eigener Aufteilung (halbe-halbe oder eigene Prozente) */
+export const rentItem = (items: FixedItem[]) =>
+  items.find((i) => i.title.trim().toLowerCase() === 'miete' && i.split !== 'key')
+
+/** Tatsächlich geltender Teilungsschlüssel und ob er von der Miete kommt */
+export function resolveKey(items: FixedItem[], members: string[], settings: FixedSettings) {
+  const rent = rentItem(items)
+  if (settings.keyFrom !== 'own' && rent) return { key: percentsOf(rent, members), fromRent: true }
+  return { key: effectiveKey(members, settings.key), fromRent: false }
+}
 
 export const FIXED_SUGGESTIONS = [
   { title: 'Miete', icon: '🏠' },

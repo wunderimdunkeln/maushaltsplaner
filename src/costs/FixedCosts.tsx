@@ -15,6 +15,8 @@ import {
   monthlyShares,
   percentsOf,
   plan,
+  rentItem,
+  resolveKey,
   type FixedItem,
   type FixedSettings,
   type FixedSplit,
@@ -32,7 +34,7 @@ export default function FixedCosts() {
   const { hid, me, members, nameOf } = useMembers()
   const { household } = useSession()
   const stored = (household as { costs?: { fixed?: FixedSettings } } | null)?.costs?.fixed
-  const settings: FixedSettings = useMemo(() => stored ?? {}, [stored])
+  const rawSettings: FixedSettings = useMemo(() => stored ?? {}, [stored])
   const [items, setItems] = useState<FixedItem[]>([])
   const [view, setView] = useState<View>({ type: 'list' })
   useScreenScroll(view.type === 'list' ? 'fixed-list' : `fixed-${view.type}`, view.type === 'list' ? 'fixed-list' : undefined)
@@ -52,6 +54,9 @@ export default function FixedCosts() {
     [hid],
   )
 
+  // Standard-Schlüssel = Aufteilung der Miete (umstellbar auf einen eigenen Schlüssel)
+  const resolved = useMemo(() => resolveKey(items, members, rawSettings), [items, members, rawSettings])
+  const settings: FixedSettings = useMemo(() => ({ ...rawSettings, key: resolved.key }), [rawSettings, resolved])
   const plans = useMemo(() => plan(items, members, settings), [items, members, settings])
   const total = plans.reduce((s, p) => s + p.total, 0)
   const perPerson = useMemo(() => {
@@ -72,10 +77,15 @@ export default function FixedCosts() {
         members={members}
         me={me}
         nameOf={nameOf}
-        settings={settings}
+        settings={rawSettings}
+        rentKey={rentItem(items) ? percentsOf(rentItem(items)!, members) : null}
         items={items}
-        onSave={async (key, transfers) => {
-          await updateDoc(householdRef, { 'costs.fixed.key': key, 'costs.fixed.transfers': transfers })
+        onSave={async (key, keyFrom, transfers) => {
+          await updateDoc(householdRef, {
+            'costs.fixed.key': key,
+            'costs.fixed.keyFrom': keyFrom,
+            'costs.fixed.transfers': transfers,
+          })
         }}
         onRemoveTransfer={async (id) => {
           await Promise.all(items.filter((i) => i.transferId === id).map((i) => updateDoc(doc(col, i.id), { transferId: null })))
@@ -113,7 +123,7 @@ export default function FixedCosts() {
     )
   }
 
-  const keyText = formatPercents(effectiveKey(members, settings.key), members)
+  const keyText = `${formatPercents(resolved.key, members)}${resolved.fromRent ? ', wie Miete' : ''}`
   const who = (uid: string) => (uid === me ? 'Du' : nameOf(uid))
 
   return (
@@ -289,6 +299,8 @@ function FixedItemForm({
               onClick={() => {
                 setTitle(s.title)
                 setIcon(s.icon)
+                // Die Miete bekommt ihre eigene Aufteilung – sie ist der Standard-Schlüssel für alles andere
+                if (s.title === 'Miete') setSplit('custom')
               }}
             >
               {s.icon} {s.title}
@@ -319,7 +331,7 @@ function FixedItemForm({
       <label className="field-label">Aufteilung</label>
       <div className="segmented">
         <button type="button" className={split === 'key' ? 'active' : ''} onClick={() => setSplit('key')}>
-          Schlüssel
+          Schlüssel {formatPercents(effectiveKey(members, settings.key), members).replace(/ /g, '')}
         </button>
         <button type="button" className={split === 'equal' ? 'active' : ''} onClick={() => setSplit('equal')}>
           Halbe-halbe
@@ -436,6 +448,7 @@ function FixedSettingsForm({
   me,
   nameOf,
   settings,
+  rentKey,
   items,
   onSave,
   onRemoveTransfer,
@@ -445,8 +458,9 @@ function FixedSettingsForm({
   me: string
   nameOf: (uid: string) => string
   settings: FixedSettings
+  rentKey: Record<string, number> | null
   items: FixedItem[]
-  onSave: (key: Record<string, number>, transfers: Transfer[]) => Promise<void>
+  onSave: (key: Record<string, number>, keyFrom: 'rent' | 'own', transfers: Transfer[]) => Promise<void>
   onRemoveTransfer: (id: string) => Promise<void>
   onClose: () => void
 }) {
@@ -455,6 +469,8 @@ function FixedSettingsForm({
     return Object.fromEntries(members.map((m) => [m, String(Math.round(k[m] * 10) / 10).replace('.', ',')]))
   })
   const [transfers, setTransfers] = useState<Transfer[]>(settings.transfers ?? [])
+  const [keyFrom, setKeyFrom] = useState<'rent' | 'own'>(settings.keyFrom ?? 'rent')
+  const useRent = keyFrom === 'rent' && !!rentKey
   const [newName, setNewName] = useState('')
 
   const keyNums = Object.fromEntries(members.map((m) => [m, Number((key[m] ?? '').replace(',', '.'))]))
@@ -463,10 +479,10 @@ function FixedSettingsForm({
   const transfersOk = transfers.every((t) => t.name.trim())
 
   const { state } = useAutoSave(
-    keyOk && transfersOk
-      ? { key: keyNums, transfers: transfers.map((t) => ({ ...t, name: t.name.trim(), to: t.to?.trim() ?? '' })) }
+    (keyOk || useRent) && transfersOk
+      ? { key: keyOk ? keyNums : (settings.key ?? {}), keyFrom, transfers: transfers.map((t) => ({ ...t, name: t.name.trim(), to: t.to?.trim() ?? '' })) }
       : null,
-    (v) => onSave(v.key, v.transfers),
+    (v) => onSave(v.key, v.keyFrom, v.transfers),
   )
 
   return (
@@ -479,9 +495,23 @@ function FixedSettingsForm({
     >
       <h2>Teilungsschlüssel</h2>
       <p className="muted small">
-        Gilt für alle Posten mit „Schlüssel“, z. B. nach Einkommen. Einzelne Posten können halbe-halbe oder eigene
-        Prozente haben.
+        Gilt für alle Posten mit „Schlüssel“. Standard ist die Aufteilung der Miete; einzelne Posten können halbe-halbe
+        oder eigene Prozente haben.
       </p>
+      <div className="segmented">
+        <button type="button" className={keyFrom === 'rent' ? 'active' : ''} onClick={() => setKeyFrom('rent')}>
+          Wie Miete{rentKey ? ` (${formatPercents(rentKey, members).replace(/ /g, '')})` : ''}
+        </button>
+        <button type="button" className={keyFrom === 'own' ? 'active' : ''} onClick={() => setKeyFrom('own')}>
+          Eigener Schlüssel
+        </button>
+      </div>
+      {keyFrom === 'rent' && !rentKey && (
+        <p className="muted small">
+          Noch kein Posten „Miete“ mit eigener Aufteilung angelegt – bis dahin gilt der Schlüssel unten.
+        </p>
+      )}
+      {!useRent && (
       <div className="stack split-list">
         {members.map((m) => (
           <div key={m} className="split-row">
@@ -505,6 +535,7 @@ function FixedSettingsForm({
         ))}
         {!keyOk && <p className="error small">Zusammen {keySum} % statt 100 %.</p>}
       </div>
+      )}
 
       <h2>Überweisungen</h2>
       <p className="muted small">
@@ -557,7 +588,7 @@ function FixedSettingsForm({
         </button>
       </div>
 
-      <SaveStatus state={state} invalid={keyOk ? (transfersOk ? undefined : 'Jede Überweisung braucht einen Namen') : 'Schlüssel muss 100 % ergeben'} />
+      <SaveStatus state={state} invalid={keyOk || useRent ? (transfersOk ? undefined : 'Jede Überweisung braucht einen Namen') : 'Schlüssel muss 100 % ergeben'} />
       <button className="primary">Fertig</button>
     </form>
   )
