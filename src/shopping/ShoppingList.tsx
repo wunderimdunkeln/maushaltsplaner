@@ -16,6 +16,7 @@ import {
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { db } from '../firebase'
 import ListChips, { MAIN_LIST } from './ListChips'
+import { useScrollReveal } from './useScrollReveal'
 import { useDeepLink } from '../deepLink'
 import { noteAdded, noteChecked, noteRemoved } from '../notifications'
 import { useSession } from '../session'
@@ -45,6 +46,8 @@ type HistoryEntry = { id: string; name: string; category: CategoryId; count: num
 
 export default function ShoppingList() {
   const { household, user, profile } = useSession()
+  const topRef = useRef<HTMLDivElement>(null)
+  const listsShown = useScrollReveal(topRef)
   const hid = household!.id
   const [allItems, setItems] = useState<Item[]>([])
   const [history, setHistory] = useState<HistoryEntry[]>([])
@@ -523,8 +526,9 @@ export default function ShoppingList() {
 
   return (
     <div className="stack">
-      <ListChips hid={hid} lists={lists} activeId={list.id} counts={openCounts} items={allItems} onChoose={chooseList} />
-      <form className="add-row" onSubmit={submit}>
+      {/* Eingabe steht oben; die Listen (Supermarkt, Drogerie …) tauchen nur beim Hochscrollen darunter auf */}
+      <div className="shop-top" ref={topRef}>
+      <form className="add-row inline" onSubmit={submit}>
         <input
           placeholder={isMain ? 'Was wird gebraucht? (z. B. 2 l Milch)' : `Was fehlt für ${list.name}?`}
           value={text}
@@ -536,6 +540,10 @@ export default function ShoppingList() {
           +
         </button>
       </form>
+      <div className={listsShown ? 'list-reveal shown' : 'list-reveal'} aria-hidden={!listsShown} inert={!listsShown}>
+        <ListChips hid={hid} lists={lists} activeId={list.id} counts={openCounts} items={allItems} onChoose={chooseList} />
+      </div>
+      </div>
       {suggestions.length > 0 && (
         <div className="chips">
           {suggestions.map((s) => (

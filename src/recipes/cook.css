@@ -17,3 +17,10 @@
 .cook-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .recipe-card { position: relative; }
 .recipe-card .fav { position: absolute; top: 0.4rem; right: 0.4rem; font-size: 1rem; background: rgba(255, 255, 255, 0.85); border-radius: 999px; padding: 0.15rem 0.3rem; line-height: 1; }
+/* Was kann ich kochen? */
+.can-cook { gap: 0.4rem; }
+.can-cook-head { display: flex; align-items: center; gap: 0.75rem; border: none; background: none; padding: 0; text-align: left; }
+.can-cook-head img, .can-cook-head .noimg { width: 56px; height: 56px; flex: none; border-radius: 10px; object-fit: cover; background: var(--bg); display: flex; align-items: center; justify-content: center; font-size: 1.6rem; }
+.can-cook-head > span:last-child { display: flex; flex-direction: column; min-width: 0; }
+.can-cook-head .t { font-weight: 600; }
+.can-cook .ok { color: var(--green); font-weight: 600; }

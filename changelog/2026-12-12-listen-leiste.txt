@@ -1,0 +1,1 @@
+Einkauf: Die Eingabe steht oben, die Listen (Supermarkt, Drogerie …) erscheinen erst beim Hochscrollen oder Herunterziehen
