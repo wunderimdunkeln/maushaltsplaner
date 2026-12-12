@@ -1,0 +1,2 @@
+Zahlen in der Navigationsleiste zeigen, wie viele Einträge dein Partner seit deinem letzten Besuch im Tab geändert hat
+Beim Öffnen des Tabs verschwindet die Zahl wieder

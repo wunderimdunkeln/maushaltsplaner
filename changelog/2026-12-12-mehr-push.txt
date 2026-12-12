@@ -1,0 +1,2 @@
+Push-Nachricht bei neuen Rezepten und neuen Aufgaben
+Push-Nachricht, wenn eine neue App-Version bereitliegt, mit den Neuerungen
