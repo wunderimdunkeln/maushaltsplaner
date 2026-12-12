@@ -1,0 +1,2 @@
+Einkaufsliste: Supermärkte als Tour sortieren – Artikel stehen beim Laden, in dem sie meist gekauft werden, mit Trenner pro Laden.
+Läden lassen sich durch Gedrückthalten und Ziehen umsortieren.

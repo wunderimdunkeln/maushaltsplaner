@@ -5,6 +5,8 @@
 //   name:   Anzeigename
 //   pos:    { [artikelKey]: Zahl 0..1 }  gelernte Position (0 = am Eingang, 1 = an der Kasse)
 //   catPos: { [kategorie]: Zahl 0..1 }   gelernte Position der Kategorie (für neue Artikel)
+//   count:  { [artikelKey]: Anzahl }     wie oft der Artikel dort gekauft wurde
+//   order:  Stelle in der Einkaufstour (kleiner = früher)
 import { CATEGORIES } from './categories'
 
 export type Shop = {
@@ -12,6 +14,29 @@ export type Shop = {
   name: string
   pos?: Record<string, number>
   catPos?: Record<string, number>
+  count?: Record<string, number>
+  order?: number
+}
+
+/** Läden in Tour-Reihenfolge (ohne festgelegte Stelle: hinten, nach Name). */
+export function sortShops(shops: Shop[]) {
+  return [...shops].sort(
+    (a, b) => (a.order ?? Infinity) - (b.order ?? Infinity) || a.name.localeCompare(b.name, 'de'),
+  )
+}
+
+/** Laden, in dem ein Artikel am häufigsten gekauft wird (bei Gleichstand der frühere in der Tour). */
+export function homeShop(sortedShops: Shop[], key: string): Shop | undefined {
+  let best: Shop | undefined
+  let bestCount = 0
+  for (const s of sortedShops) {
+    const n = s.count?.[key] ?? 0
+    if (n > bestCount) {
+      best = s
+      bestCount = n
+    }
+  }
+  return best
 }
 
 /** Standard-Laden, solange noch keiner angelegt wurde. */
