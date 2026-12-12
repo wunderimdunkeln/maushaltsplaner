@@ -1,0 +1,1 @@
+Die untere Android-Leiste ist jetzt neutral dunkel statt immer grün, passend zu jeder Farbe. (Wird von Android erst nach einiger Zeit übernommen.)

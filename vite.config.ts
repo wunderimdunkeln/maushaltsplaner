@@ -51,7 +51,10 @@ export default defineConfig({
         short_name: 'Maushaltsplaner',
         description: 'Einkaufsliste, Rezepte, Aufgaben und Kosten für euren Haushalt',
         lang: 'de',
-        theme_color: '#2f7d5b',
+        // Android nimmt die Farbe der unteren Systemleiste fest aus dieser Angabe (nicht änderbar zur Laufzeit).
+        // Neutral dunkel = passt zur Tab-Leiste im dunklen Design, egal welche Akzentfarbe gewählt ist.
+        // Die obere Statusleiste folgt der gewählten Farbe über <meta name="theme-color"> (src/theme.ts).
+        theme_color: '#1c221f',
         background_color: '#f6f7f5',
         display: 'standalone',
         start_url: '/',
