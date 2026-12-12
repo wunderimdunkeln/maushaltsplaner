@@ -5,6 +5,9 @@ import { addShoppingItems } from '../shopping/store'
 import { addDays, addToPlan, dayLabel, todayISO } from './planStore'
 import { baseServings, formatNum, scaleIngredient } from './scale'
 import type { Recipe } from './types'
+import CookMode from './CookMode'
+import { cookedAgo, markCooked, setFavorite } from './api'
+import './cook.css'
 
 type Props = { recipe: Recipe; onEdit: () => void; initialFactor?: number }
 
@@ -21,6 +24,19 @@ export default function RecipeView({ recipe, onEdit, initialFactor = 1 }: Props)
   const [selected, setSelected] = useState<Set<number>>(() => new Set(recipe.ingredients.map((_, i) => i)))
   const [info, setInfo] = useState('')
   const [busy, setBusy] = useState(false)
+  const [cooking, setCooking] = useState(false)
+  const [cookedInfo, setCookedInfo] = useState('')
+  const today = new Date().toLocaleDateString('sv-SE')
+  const cookedToday = recipe.lastCooked === today
+
+  async function cooked() {
+    try {
+      await markCooked(household!.id, recipe.id)
+      setCookedInfo('Als heute gekocht gemerkt.')
+    } catch {
+      setCookedInfo('Das hat nicht geklappt. Bitte nochmal versuchen.')
+    }
+  }
 
   const toggle = (i: number) => {
     const next = new Set(selected)
@@ -63,11 +79,18 @@ export default function RecipeView({ recipe, onEdit, initialFactor = 1 }: Props)
   return (
     <article className="stack">
       {recipe.imageUrl && <img className="recipe-hero" src={recipe.imageUrl} alt="" referrerPolicy="no-referrer" />}
+      <div className="recipe-head">
       <div>
         <h1 className="recipe-title">{recipe.title}</h1>
         <p className="muted small">
           {[base ? null : recipe.servings && `${recipe.servings} Portionen`, recipe.totalTime].filter(Boolean).join(' · ')}
         </p>
+        {recipe.lastCooked && (
+          <p className="muted small">
+            Zuletzt gekocht {cookedAgo(recipe.lastCooked)}
+            {(recipe.cookCount ?? 0) > 1 ? ` · ${recipe.cookCount}× gekocht` : ''}
+          </p>
+        )}
         {recipe.categories.length > 0 && (
           <div className="chips">
             {recipe.categories.map((c) => (
@@ -78,7 +101,37 @@ export default function RecipeView({ recipe, onEdit, initialFactor = 1 }: Props)
           </div>
         )}
       </div>
+        <button
+          className="fav-btn"
+          aria-label={recipe.favorite ? 'Kein Lieblingsrezept mehr' : 'Als Lieblingsrezept merken'}
+          aria-pressed={!!recipe.favorite}
+          onClick={() => setFavorite(household!.id, recipe.id, !recipe.favorite).catch(() => {})}
+        >
+          {recipe.favorite ? '❤️' : '🤍'}
+        </button>
+      </div>
       {recipe.description && <p>{recipe.description}</p>}
+
+      <div className="cook-row">
+        {recipe.steps.length > 0 && (
+          <button className="primary" onClick={() => setCooking(true)}>
+            👨‍🍳 Kochmodus
+          </button>
+        )}
+        <button disabled={cookedToday} onClick={cooked}>
+          {cookedToday ? 'Heute gekocht ✓' : '✓ Heute gekocht'}
+        </button>
+      </div>
+      {cookedInfo && <p className="small">{cookedInfo}</p>}
+      {cooking && (
+        <CookMode
+          title={recipe.title}
+          steps={recipe.steps}
+          ingredients={ingredients}
+          onClose={() => setCooking(false)}
+          onCooked={cookedToday ? () => {} : cooked}
+        />
+      )}
 
       <div className="plan-row">
         <button onClick={() => setPlanOpen(!planOpen)}><Icon e="📅" /> In den Wochenplan</button>

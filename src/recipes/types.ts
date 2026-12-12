@@ -10,6 +10,11 @@ export type Recipe = {
   categories: string[]
   sourceUrl: string
   notes: string
+  /** Lieblingsrezept (für den ganzen Haushalt) */
+  favorite?: boolean
+  /** Zuletzt gekocht (JJJJ-MM-TT) und wie oft insgesamt */
+  lastCooked?: string
+  cookCount?: number
 }
 
 export type RecipeDraft = Omit<Recipe, 'id'>

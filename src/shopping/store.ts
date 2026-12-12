@@ -20,7 +20,10 @@ export async function addShoppingItems(hid: string, names: string[], createdBy: 
   const itemsCol = collection(db, 'households', hid, 'shoppingItems')
   const historyCol = collection(db, 'households', hid, 'itemHistory')
   const [itemsSnap, historySnap] = await Promise.all([getDocs(itemsCol), getDocs(historyCol)])
-  const existing = new Map(itemsSnap.docs.map((d) => [normalize(d.get('name') as string), d]))
+  // Rezeptzutaten landen immer auf der Supermarkt-Liste (Artikel ohne Feld "list")
+  const existing = new Map(
+    itemsSnap.docs.filter((d) => (d.get('list') ?? 'main') === 'main').map((d) => [normalize(d.get('name') as string), d]),
+  )
   const known = new Map(historySnap.docs.map((d) => [d.id, d.get('category') as CategoryId]))
 
   // Zutaten zusammenfassen: "200 g Mehl" + "100 g Mehl" → Mehl, 300 g

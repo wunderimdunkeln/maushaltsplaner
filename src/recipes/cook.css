@@ -1,0 +1,19 @@
+/* Kochmodus: ganzer Bildschirm, große Schrift */
+.cook-mode { position: fixed; inset: 0; z-index: 30; background: var(--bg); display: flex; flex-direction: column; gap: 0.75rem; padding: calc(env(safe-area-inset-top) + 0.75rem) 1rem calc(env(safe-area-inset-bottom) + 1rem); overflow-y: auto; }
+.cook-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.cook-head .link { padding: 0.3rem 0; }
+.cook-count { font-weight: 600; color: var(--muted); font-size: 0.9rem; }
+.cook-body { flex: 1; display: flex; flex-direction: column; gap: 1rem; justify-content: center; }
+.cook-body.center-text { align-items: stretch; text-align: center; }
+.cook-title { margin: 0; font-size: 0.9rem; }
+.cook-step { margin: 0; font-size: 1.6rem; line-height: 1.4; font-weight: 500; }
+.cook-ingredients { flex: 1; margin: 0; padding-left: 1.2rem; font-size: 1.2rem; line-height: 1.6; }
+.cook-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.cook-nav button { padding: 0.9rem; font-size: 1.05rem; }
+/* Lieblingsrezepte und „gekocht“ */
+.recipe-head { display: flex; align-items: flex-start; gap: 0.5rem; }
+.recipe-head > div { flex: 1; min-width: 0; }
+.fav-btn { border: none; background: none; font-size: 1.6rem; padding: 0.2rem 0.3rem; line-height: 1; }
+.cook-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.recipe-card { position: relative; }
+.recipe-card .fav { position: absolute; top: 0.4rem; right: 0.4rem; font-size: 1rem; background: rgba(255, 255, 255, 0.85); border-radius: 999px; padding: 0.15rem 0.3rem; line-height: 1; }

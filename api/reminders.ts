@@ -38,6 +38,13 @@ async function processHousehold(
   const due = (await db.collection(`households/${hid}/reminders`).where('done', '==', false).get()).docs.filter(
     (d) => ((d.get('fireAt') as number | undefined) ?? Infinity) <= now,
   )
+  // Urlaub mit pausierten Erinnerungen: fällige Erinnerungen still als erledigt markieren
+  const vacation = household.get('vacation') as { from?: string; to?: string; pauseReminders?: boolean } | undefined
+  const day = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date(now))
+  if (vacation?.pauseReminders && vacation.from && vacation.to && vacation.from <= day && day <= vacation.to) {
+    for (const d of due) await d.ref.update({ done: true, pending: [], skipped: 'vacation' })
+    return 0
+  }
   let sent = 0
   const profiles = new Map<string, FirebaseFirestore.DocumentSnapshot>()
   const profileOf = async (uid: string) => {

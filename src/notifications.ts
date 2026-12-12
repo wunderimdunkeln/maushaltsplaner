@@ -38,7 +38,7 @@ export async function registerDevice(uid: string) {
 
 // ---- Änderungen sammeln und gebündelt melden ----
 
-type Pending = { householdId: string; added: string[]; checked: string[]; recipes: string[]; tasks: string[] }
+type Pending = { householdId: string; added: string[]; checked: string[]; recipes: string[]; tasks: string[]; notes: string[] }
 let pending: Pending | null = null
 let timer: ReturnType<typeof setTimeout> | undefined
 const DELAY_MS = 30_000 // 30 s nach der letzten Änderung wird gesendet
@@ -49,7 +49,7 @@ function schedule() {
 }
 
 function buffer(householdId: string) {
-  if (!pending || pending.householdId !== householdId) pending = { householdId, added: [], checked: [], recipes: [], tasks: [] }
+  if (!pending || pending.householdId !== householdId) pending = { householdId, added: [], checked: [], recipes: [], tasks: [], notes: [] }
   return pending
 }
 
@@ -77,6 +77,14 @@ export function noteRecipe(householdId: string, title: string) {
 export function noteTask(householdId: string, title: string) {
   const p = buffer(householdId)
   if (title && !p.tasks.includes(title)) p.tasks.push(title)
+  schedule()
+}
+
+/** Neue Notiz auf der Pinnwand */
+export function noteBoard(householdId: string, text: string) {
+  const p = buffer(householdId)
+  const t = text.trim().slice(0, 120)
+  if (t && !p.notes.includes(t)) p.notes.push(t)
   schedule()
 }
 
@@ -131,7 +139,7 @@ function flush() {
   clearTimeout(timer)
   const p = pending
   pending = null
-  if (!p || (p.added.length + p.checked.length + p.recipes.length + p.tasks.length === 0)) return
+  if (!p || (p.added.length + p.checked.length + p.recipes.length + p.tasks.length + p.notes.length === 0)) return
   const idToken = cachedIdToken
   if (!idToken) return
   void fetch('/api/notify', {

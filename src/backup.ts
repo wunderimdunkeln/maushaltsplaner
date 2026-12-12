@@ -14,6 +14,10 @@ const COLLECTIONS = [
   'expenses',
   'expenseGroups',
   'fixedCosts',
+  'reminders',
+  'timers',
+  'notes',
+  'infos',
 ] as const
 
 // Zeitstempel als lesbares Datum speichern
