@@ -1,2 +1,3 @@
 Einkaufsliste: Mengen bei Artikeln (z. B. „2 l Milch“ eintippen), Mengen aus Rezepten werden übernommen und zusammengerechnet.
+Zutaten aus Rezepten werden in übliche Packungen umgerechnet (z. B. 400 g Mehl → 1 × 1 kg).
 Abhaken über den Kreis oder durch Wischen nach rechts (mit Durchstreichen), Tippen auf den Namen öffnet die Bearbeitung.

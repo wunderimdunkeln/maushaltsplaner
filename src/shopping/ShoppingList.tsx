@@ -28,6 +28,7 @@ type Item = {
   category: CategoryId
   checked: boolean
   qty?: string
+  need?: string
   createdBy?: string
   createdAt?: unknown
 }
@@ -130,7 +131,7 @@ export default function ShoppingList() {
     const category = knownCategory ?? history.find((h) => h.id === key)?.category ?? guessCategory(name)
     noteAdded(hid, name)
     if (existing) {
-      await updateDoc(doc(itemsCol, existing.id), { checked: false, qty, createdAt: serverTimestamp() })
+      await updateDoc(doc(itemsCol, existing.id), { checked: false, qty, need: '', createdAt: serverTimestamp() })
     } else {
       await setDoc(doc(itemsCol), {
         name,
@@ -322,6 +323,7 @@ export default function ShoppingList() {
             {item.qty && <span className="qty">{item.qty}</span>}
             {item.name}
           </span>
+          {item.need && <span className="need">für Rezepte: {item.need}</span>}
         </span>
         {!item.checked && (
           <button className="icon-btn" aria-label="Bearbeiten" onClick={() => setEditing(editing === item.id ? null : item.id)}>
