@@ -1,0 +1,1 @@
+Aufgaben funktionieren jetzt wie die Einkaufsliste: nach rechts wischen hakt ab, nach links wischen öffnet die Schnellbearbeitung (Titel und Datum).

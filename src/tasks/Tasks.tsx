@@ -16,6 +16,7 @@ import { db } from '../firebase'
 import { noteTask } from '../notifications'
 import { useMembers } from '../members'
 import TaskForm from './TaskForm'
+import SwipeItem from '../components/SwipeItem'
 import Reminders from './Reminders'
 import {
   addDays,
@@ -88,6 +89,7 @@ function TaskList() {
   const [showDone, setShowDone] = useState(false)
   const [showLog, setShowLog] = useState(false)
   const [undo, setUndo] = useState<Undo | null>(null)
+  const [quick, setQuick] = useState<string | null>(null)
   const undoTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const now = today()
 
@@ -272,6 +274,19 @@ function TaskList() {
                 handOverTo={other(t.assignee)}
                 onEdit={() => setView({ type: 'edit', task: t })}
                 onDelete={() => remove(t.id)}
+                quick={quick === t.id}
+                onQuickOpen={() => setQuick(t.id)}
+                onQuickClose={() => setQuick(null)}
+                onQuickSave={async (title, due) => {
+                  setQuick(null)
+                  const changes: Partial<Task> = {}
+                  if (title && title !== t.title) changes.title = title
+                  if (due !== t.due && (due || !t.repeat)) changes.due = due
+                  if (Object.keys(changes).length) {
+                    await updateDoc(doc(col, t.id), changes)
+                    showUndo({ text: `„${title || t.title}“ geändert`, taskId: t.id, prev: { title: t.title, due: t.due } })
+                  }
+                }}
               />
             ))}
           </ul>
@@ -345,18 +360,51 @@ type ItemProps = {
   handOverTo?: string
   onEdit: () => void
   onDelete: () => void
+  quick: boolean
+  onQuickOpen: () => void
+  onQuickClose: () => void
+  onQuickSave: (title: string, due: string | null) => void
 }
 
-function TaskItem({ task: t, now, me, multi, nameOf, onDone, onSkip, onHandOver, handOverTo, onEdit, onDelete }: ItemProps) {
+function TaskItem({ task: t, now, me, multi, nameOf, onDone, onSkip, onHandOver, handOverTo, onEdit, onDelete, quick, onQuickOpen, onQuickClose, onQuickSave }: ItemProps) {
   const [menu, setMenu] = useState(false)
   const who =
     !multi ? null : t.assignMode === 'anyone' ? 'wer Zeit hat' : t.assignee ? (t.assignee === me ? 'du' : nameOf(t.assignee)) : null
   const overdue = !!t.due && t.due < now
   return (
-    <li className={`item task-item ${t.assignee === me ? 'mine' : ''}`}>
+    <SwipeItem
+      className={`item task-item ${t.assignee === me ? 'mine' : ''}`}
+      enabled={!quick}
+      onSwipe={onDone}
+      onSwipeLeft={() => {
+        setMenu(false)
+        onQuickOpen()
+      }}
+    >
       <button className="check" onClick={onDone} aria-label="Erledigt" />
+      {quick ? (
+        <form
+          className="quick-edit"
+          onSubmit={(e) => {
+            e.preventDefault()
+            const f = e.currentTarget.elements
+            const title = (f.namedItem('taskTitle') as HTMLInputElement).value.trim()
+            const due = (f.namedItem('taskDue') as HTMLInputElement).value || null
+            onQuickSave(title, due)
+          }}
+        >
+          <input name="taskTitle" defaultValue={t.title} placeholder="Aufgabe" autoComplete="off" enterKeyHint="done" autoFocus />
+          <input name="taskDue" type="date" defaultValue={t.due ?? ''} className="quick-date" />
+          <button className="primary" aria-label="Speichern">
+            ✓
+          </button>
+          <button type="button" className="icon-btn" aria-label="Abbrechen" onClick={onQuickClose}>
+            ✕
+          </button>
+        </form>
+      ) : (
       <div className="task-main" onClick={onEdit}>
-        <span className="task-title">{t.title}</span>
+        <span className="task-title"><span className="label">{t.title}</span></span>
         <span className="small muted">
           {t.due && <span className={overdue ? 'owe' : ''}>{dueLabel(t.due, now)}</span>}
           {t.due && ' · '}
@@ -373,9 +421,12 @@ function TaskItem({ task: t, now, me, multi, nameOf, onDone, onSkip, onHandOver,
         </span>
         {t.note && <span className="small muted task-note">{t.note}</span>}
       </div>
-      <button className="icon-btn" onClick={() => setMenu(!menu)} aria-label="Mehr">
-        ⋯
-      </button>
+      )}
+      {!quick && (
+        <button className="icon-btn" onClick={() => setMenu(!menu)} aria-label="Mehr">
+          ⋯
+        </button>
+      )}
       {menu && (
         <div className="chips task-actions">
           {onHandOver && handOverTo && (
@@ -393,6 +444,6 @@ function TaskItem({ task: t, now, me, multi, nameOf, onDone, onSkip, onHandOver,
           </button>
         </div>
       )}
-    </li>
+    </SwipeItem>
   )
 }
