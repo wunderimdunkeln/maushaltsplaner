@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { repeatLabel, today, unitLabel, type AssignMode, type Repeat, type RepeatUnit, type Task, type TaskDraft } from './schedule'
+import { WEEKDAY_NAMES, alignToRule, repeatLabel, today, unitLabel, weekOfMonth, weekdayOf, isLastWeekdayOfMonth, type MonthRule, type AssignMode, type Repeat, type RepeatUnit, type Task, type TaskDraft } from './schedule'
 
 type Props = {
   members: string[]
@@ -30,6 +30,12 @@ export default function TaskForm({ members, me, nameOf, initial, onSave, onDelet
   const [unit, setUnit] = useState<RepeatUnit>(initial?.repeat?.unit ?? 'day')
   const [due, setDue] = useState(initial ? (initial.due ?? '') : today())
   const [fixedRhythm, setFixedRhythm] = useState(initial?.fixedRhythm ?? true)
+  // Feste Tage: Wochentage bzw. Monatsregel (Vorgabe aus dem Startdatum)
+  const startDate = (initial?.due ?? due) || today()
+  const [weekdays, setWeekdays] = useState<number[]>(initial?.repeat?.weekdays ?? [weekdayOf(startDate)])
+  const [monthRule, setMonthRule] = useState<MonthRule>(
+    initial?.repeat?.monthRule ?? { kind: 'day', day: Number(startDate.slice(8, 10)) },
+  )
   const [mode, setMode] = useState<AssignMode>(initial?.assignMode ?? (multi ? 'rotate' : 'fixed'))
   const [assignee, setAssignee] = useState(initial?.assignee ?? me)
   const [rotation, setRotation] = useState<string[]>(() => {
@@ -40,7 +46,20 @@ export default function TaskForm({ members, me, nameOf, initial, onSave, onDelet
   const [confirmDelete, setConfirmDelete] = useState(false)
 
   const every = Math.max(1, Math.min(365, parseInt(everyText, 10) || 1))
-  const effectiveRepeat: Repeat | null = custom ? { every, unit } : repeat
+  const baseRepeat: Repeat | null = custom ? { every, unit } : repeat ? { every: repeat.every, unit: repeat.unit } : null
+  const effectiveRepeat: Repeat | null =
+    baseRepeat && fixedRhythm && baseRepeat.unit === 'week' && weekdays.length
+      ? { ...baseRepeat, weekdays: [...weekdays].sort() }
+      : baseRepeat && fixedRhythm && baseRepeat.unit === 'month'
+        ? { ...baseRepeat, monthRule }
+        : baseRepeat
+  // Für die Monatsregel „n-ter Wochentag“: Vorschlag passend zum gewählten Datum
+  const refDate = due || today()
+  const weekdayRuleFromDate: MonthRule = {
+    kind: 'weekday',
+    week: isLastWeekdayOfMonth(refDate) && weekOfMonth(refDate) >= 4 ? -1 : Math.min(4, weekOfMonth(refDate)),
+    weekday: weekdayOf(refDate),
+  }
   const effectiveMode: AssignMode = multi ? mode : 'fixed'
   // Beim Abwechseln: wer ist (als Nächstes) dran?
   const rotationAssignee = rotation.includes(assignee) ? assignee : rotation[0]
@@ -51,13 +70,16 @@ export default function TaskForm({ members, me, nameOf, initial, onSave, onDelet
     setBusy(true)
     try {
       const dueValue = due || null
+      const start = effectiveRepeat && !dueValue ? today() : dueValue
+      // Bei festen Tagen auf den ersten passenden Tag ab dem gewählten Datum legen
+      const aligned = start && effectiveRepeat && fixedRhythm ? alignToRule(effectiveRepeat, start) : start
       await onSave({
         title: title.trim(),
         note: note.trim(),
-        due: effectiveRepeat && !dueValue ? today() : dueValue,
+        due: aligned,
         repeat: effectiveRepeat,
         fixedRhythm: !!effectiveRepeat && fixedRhythm,
-        anchor: effectiveRepeat && fixedRhythm ? (dueValue ?? today()) : null,
+        anchor: effectiveRepeat && fixedRhythm ? (aligned ?? today()) : null,
         assignMode: effectiveMode,
         assignee: effectiveMode === 'anyone' ? null : effectiveMode === 'rotate' ? rotationAssignee : assignee,
         rotation: effectiveMode === 'rotate' ? rotation : [],
@@ -139,6 +161,78 @@ export default function TaskForm({ members, me, nameOf, initial, onSave, onDelet
           </span>
         </label>
       )}
+      {baseRepeat && fixedRhythm && baseRepeat.unit === 'week' && (
+        <>
+          <span className="field-label">An welchen Tagen?</span>
+          <div className="chips weekday-chips">
+            {[1, 2, 3, 4, 5, 6, 0].map((d) => (
+              <button
+                key={d}
+                type="button"
+                className={`chip ${weekdays.includes(d) ? 'active' : ''}`}
+                onClick={() =>
+                  setWeekdays(weekdays.includes(d) ? (weekdays.length > 1 ? weekdays.filter((x) => x !== d) : weekdays) : [...weekdays, d])
+                }
+              >
+                {WEEKDAY_NAMES[d].slice(0, 2)}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {baseRepeat && fixedRhythm && baseRepeat.unit === 'month' && (
+        <>
+          <span className="field-label">An welchem Tag im Monat?</span>
+          <div className="segmented">
+            <button
+              type="button"
+              className={monthRule.kind === 'day' ? 'active' : ''}
+              onClick={() => setMonthRule({ kind: 'day', day: Number(refDate.slice(8, 10)) })}
+            >
+              Datum
+            </button>
+            <button
+              type="button"
+              className={monthRule.kind === 'weekday' ? 'active' : ''}
+              onClick={() => setMonthRule(weekdayRuleFromDate)}
+            >
+              Wochentag
+            </button>
+          </div>
+          {monthRule.kind === 'day' ? (
+            <div className="every-row">
+              <span>am</span>
+              <select value={monthRule.day} onChange={(e) => setMonthRule({ kind: 'day', day: Number(e.target.value) })}>
+                {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
+                  <option key={d} value={d}>
+                    {d}.
+                  </option>
+                ))}
+              </select>
+              <span>des Monats</span>
+            </div>
+          ) : (
+            <div className="every-row">
+              <span>am</span>
+              <select value={monthRule.week} onChange={(e) => setMonthRule({ ...monthRule, week: Number(e.target.value) })}>
+                <option value={1}>1.</option>
+                <option value={2}>2.</option>
+                <option value={3}>3.</option>
+                <option value={4}>4.</option>
+                <option value={-1}>letzten</option>
+              </select>
+              <select value={monthRule.weekday} onChange={(e) => setMonthRule({ ...monthRule, weekday: Number(e.target.value) })}>
+                {[1, 2, 3, 4, 5, 6, 0].map((d) => (
+                  <option key={d} value={d}>
+                    {WEEKDAY_NAMES[d]}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+        </>
+      )}
+      {effectiveRepeat && fixedRhythm && <p className="muted small">Rhythmus: {repeatLabel(effectiveRepeat)}</p>}
 
       {multi && (
         <>

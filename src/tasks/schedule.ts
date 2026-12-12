@@ -2,7 +2,16 @@
 // Datumswerte sind Texte im Format JJJJ-MM-TT (lokale Zeit), wie bei der Kostenteilung.
 
 export type RepeatUnit = 'day' | 'week' | 'month'
-export type Repeat = { every: number; unit: RepeatUnit }
+/** Monatsregel: am N. des Monats oder am n-ten Wochentag (week 1–4, -1 = letzter) */
+export type MonthRule = { kind: 'day'; day: number } | { kind: 'weekday'; week: number; weekday: number }
+export type Repeat = {
+  every: number
+  unit: RepeatUnit
+  /** Bei wöchentlich: Wochentage (0 = Sonntag … 6 = Samstag, wie Date.getDay) */
+  weekdays?: number[]
+  /** Bei monatlich */
+  monthRule?: MonthRule
+}
 
 /**
  * fixed  = immer dieselbe Person (assignee)
@@ -70,10 +79,66 @@ export function addRepeat(date: string, r: Repeat, times = 1) {
   return addMonths(date, n)
 }
 
+export const weekdayOf = (date: string) => fromISO(date).getDay()
+/** Welche Woche im Monat (1–4) bzw. -1, wenn es der letzte dieses Wochentags im Monat ist */
+export function weekOfMonth(date: string) {
+  const d = fromISO(date)
+  return Math.ceil(d.getDate() / 7)
+}
+export const isLastWeekdayOfMonth = (date: string) => fromISO(addDays(date, 7)).getMonth() !== fromISO(date).getMonth()
+
+/** Termin im Monat `y`/`m` (m: 0–11) nach Regel; null, wenn es ihn nicht gibt */
+function dateInMonth(y: number, m: number, rule: MonthRule): string | null {
+  const last = new Date(y, m + 1, 0).getDate()
+  if (rule.kind === 'day') return toISO(new Date(y, m, Math.min(rule.day, last), 12))
+  if (rule.week === -1) {
+    const d = new Date(y, m, last, 12)
+    d.setDate(last - ((d.getDay() - rule.weekday + 7) % 7))
+    return toISO(d)
+  }
+  const first = new Date(y, m, 1, 12)
+  const day = 1 + ((rule.weekday - first.getDay() + 7) % 7) + (rule.week - 1) * 7
+  return day <= last ? toISO(new Date(y, m, day, 12)) : null
+}
+
+const weekStart = (date: string) => addDays(date, -((weekdayOf(date) + 6) % 7)) // Montag der Woche
+
+/**
+ * Nächster Termin nach `after` (exklusiv) für Regeln mit Wochentagen bzw. Monatsregel.
+ * `anchor` legt fest, welche Wochen/Monate beim Rhythmus „alle N“ zählen.
+ */
+export function nextByRule(r: Repeat, anchor: string, after: string): string | null {
+  if (r.unit === 'week' && r.weekdays?.length) {
+    const a = weekStart(anchor)
+    for (let i = 1; i <= 7 * 53 * Math.max(1, r.every); i++) {
+      const d = addDays(after, i)
+      if (!r.weekdays.includes(weekdayOf(d))) continue
+      const weeks = Math.round((fromISO(weekStart(d)).getTime() - fromISO(a).getTime()) / (7 * 86_400_000))
+      if (((weeks % r.every) + r.every) % r.every === 0) return d
+    }
+  }
+  if (r.unit === 'month' && r.monthRule) {
+    const a = fromISO(anchor)
+    for (let i = 0; i < 12 * 10; i += r.every) {
+      const d = dateInMonth(a.getFullYear(), a.getMonth() + i, r.monthRule)
+      if (d && d > after) return d
+    }
+  }
+  return null
+}
+
+/** Erster passender Termin am oder nach `date` (für das Startdatum beim Speichern) */
+export function alignToRule(r: Repeat | null, date: string): string {
+  if (!r) return date
+  return nextByRule(r, date, addDays(date, -1)) ?? date
+}
+
 /** Termin nach dem Erledigen (oder Überspringen) am Tag `doneOn` */
 export function nextDue(task: Pick<Task, 'due' | 'repeat' | 'fixedRhythm' | 'anchor'>, doneOn: string): string | null {
   if (!task.repeat) return task.due
   if (!task.fixedRhythm || !task.due) return addRepeat(doneOn, task.repeat)
+  const ruled = nextByRule(task.repeat, task.anchor ?? task.due, task.due > doneOn ? task.due : doneOn)
+  if (ruled) return ruled
   // Fester Rhythmus: vom Starttermin weiterzählen, bis der Termin nach dem bisherigen Termin
   // und nach heute liegt. So "wandern" Monatsenden nicht.
   const base = task.anchor && task.anchor <= task.due ? task.anchor : task.due
@@ -102,8 +167,25 @@ const units: Record<RepeatUnit, [string, string]> = {
   month: ['Monat', 'Monate'],
 }
 
+const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa']
+export const WEEKDAY_NAMES = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag']
+const ORDINAL: Record<number, string> = { 1: '1.', 2: '2.', 3: '3.', 4: '4.', [-1]: 'letzten' }
+
 export function repeatLabel(r: Repeat | null) {
   if (!r) return 'einmalig'
+  const base = repeatLabelBase(r)
+  if (r.unit === 'week' && r.weekdays?.length) {
+    const days = [...r.weekdays].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((d) => WD[d]).join(', ')
+    return `${base} ${days}`
+  }
+  if (r.unit === 'month' && r.monthRule) {
+    const m = r.monthRule
+    return m.kind === 'day' ? `${base} am ${m.day}.` : `${base} am ${ORDINAL[m.week]} ${WEEKDAY_NAMES[m.weekday]}`
+  }
+  return base
+}
+
+function repeatLabelBase(r: Repeat) {
   if (r.every === 1) return { day: 'täglich', week: 'wöchentlich', month: 'monatlich' }[r.unit]
   if (r.every === 2 && r.unit === 'week') return 'alle 2 Wochen'
   return `alle ${r.every} ${units[r.unit][1]}`
