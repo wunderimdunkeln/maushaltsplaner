@@ -7,10 +7,10 @@ const NICE: [number, string][] = [
 ]
 
 // Eine Zahl: "1 1/2", "1/2", "1½", "½", "1,5", "1.5", "2"
-const NUM = String.raw`(?:\d+\s+\d+/\d+|\d+/\d+|\d+\s*[½⅓⅔¼¾⅛]|[½⅓⅔¼¾⅛]|\d+(?:[.,]\d+)?)`
+export const NUM = String.raw`(?:\d+\s+\d+/\d+|\d+/\d+|\d+\s*[½⅓⅔¼¾⅛]|[½⅓⅔¼¾⅛]|\d+(?:[.,]\d+)?)`
 const LEADING = new RegExp(String.raw`^(\s*(?:ca\.\s*|etwa\s*)?)(${NUM})(?:\s*(-|–|bis)\s*(${NUM}))?`, 'i')
 
-function parseNum(s: string): number {
+export function parseNum(s: string): number {
   s = s.trim()
   let m = s.match(/^(\d+)\s+(\d+)\/(\d+)$/)
   if (m) return +m[1] + +m[2] / +m[3]

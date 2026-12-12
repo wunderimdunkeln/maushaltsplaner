@@ -18,6 +18,7 @@ import { noteAdded, noteChecked, noteRemoved } from '../notifications'
 import { useSession } from '../session'
 import { CATEGORIES, categoryOf, guessCategory, normalize, type CategoryId } from './categories'
 import ShopChips from './ShopChips'
+import { mergeQuantity, splitQuantity } from './quantity'
 import { DEFAULT_SHOP, forgetCheck, homeShop, itemKey, learnCheck, movedValue, routeValue, sortShops, type Shop } from './route'
 
 type Item = {
@@ -25,6 +26,7 @@ type Item = {
   name: string
   category: CategoryId
   checked: boolean
+  qty?: string
   createdBy?: string
   createdAt?: unknown
 }
@@ -109,23 +111,29 @@ export default function ShoppingList() {
   }, [text, history, open])
 
   async function add(rawName: string, knownCategory?: CategoryId) {
-    const name = rawName.trim()
+    // Menge am Anfang abtrennen: "2 l Milch" → Artikel "Milch", Menge "2 l"
+    const { name, qty } = splitQuantity(rawName)
     if (!name) return
     const key = normalize(name)
     setText('')
     const existing = items.find((i) => normalize(i.name) === key)
     if (existing && !existing.checked) {
-      setHint(`„${existing.name}“ steht schon auf der Liste.`)
+      if (qty) {
+        const merged = mergeQuantity(existing.qty, qty)
+        setHint(`„${existing.name}“ stand schon auf der Liste, Menge jetzt ${merged}.`)
+        await updateDoc(doc(itemsCol, existing.id), { qty: merged })
+      } else setHint(`„${existing.name}“ steht schon auf der Liste.`)
       return
     }
     setHint('')
     const category = knownCategory ?? history.find((h) => h.id === key)?.category ?? guessCategory(name)
     noteAdded(hid, name)
     if (existing) {
-      await updateDoc(doc(itemsCol, existing.id), { checked: false, createdAt: serverTimestamp() })
+      await updateDoc(doc(itemsCol, existing.id), { checked: false, qty, createdAt: serverTimestamp() })
     } else {
       await setDoc(doc(itemsCol), {
         name,
+        ...(qty && { qty }),
         category,
         checked: false,
         createdAt: serverTimestamp(),
@@ -270,6 +278,18 @@ export default function ShoppingList() {
     await batch.commit()
   }
 
+  async function rename(item: Item, value: string) {
+    const { name, qty } = splitQuantity(value)
+    if (!name || name === item.name) return
+    await updateDoc(doc(itemsCol, item.id), { name, ...(qty && { qty: mergeQuantity(item.qty, qty) }) })
+  }
+
+  async function changeQty(item: Item, value: string) {
+    const qty = value.trim()
+    if (qty === (item.qty ?? '')) return
+    await updateDoc(doc(itemsCol, item.id), { qty })
+  }
+
   async function changeCategory(item: Item, category: CategoryId) {
     setEditing(null)
     await updateDoc(doc(itemsCol, item.id), { category })
@@ -292,12 +312,16 @@ export default function ShoppingList() {
         <button className="check" aria-label={item.checked ? 'Wieder offen' : 'Abhaken'} onClick={() => toggle(item)}>
           {item.checked ? '✓' : ''}
         </button>
-        <span className="name" onClick={() => toggle(item)}>
+        <span
+          className="name"
+          onClick={() => !item.checked && setEditing(editing === item.id ? null : item.id)}
+        >
           {showIcon && <span className="cat-icon">{categoryOf(item.category).icon}</span>}
+          {item.qty && <span className="qty">{item.qty}</span>}
           {item.name}
         </span>
         {!item.checked && (
-          <button className="icon-btn" aria-label="Kategorie ändern" onClick={() => setEditing(editing === item.id ? null : item.id)}>
+          <button className="icon-btn" aria-label="Bearbeiten" onClick={() => setEditing(editing === item.id ? null : item.id)}>
             ⋯
           </button>
         )}
@@ -308,6 +332,31 @@ export default function ShoppingList() {
         )}
         {editing === item.id && (
           <div className="item-menu">
+            <div className="menu-label">Name und Menge</div>
+            <form
+              className="qty-row edit-row"
+              onSubmit={(e) => {
+                e.preventDefault()
+                ;(document.activeElement as HTMLElement | null)?.blur()
+              }}
+            >
+              <input
+                name="itemName"
+                defaultValue={item.name}
+                placeholder="Artikel"
+                enterKeyHint="next"
+                autoComplete="off"
+                onBlur={(e) => rename(item, e.target.value)}
+              />
+              <input
+                name="qty"
+                defaultValue={item.qty ?? ''}
+                placeholder="z. B. 2, 500 g, 1 Pck"
+                enterKeyHint="done"
+                autoComplete="off"
+                onBlur={(e) => changeQty(item, e.target.value)}
+              />
+            </form>
             {mode === 'route' && (
               <>
                 <div className="menu-label">Position im Laden</div>
@@ -358,7 +407,7 @@ export default function ShoppingList() {
     <div className="stack">
       <form className="add-row" onSubmit={submit}>
         <input
-          placeholder="Was wird gebraucht?"
+          placeholder="Was wird gebraucht? (z. B. 2 l Milch)"
           value={text}
           onChange={(e) => setText(e.target.value)}
           enterKeyHint="done"

@@ -1,0 +1,2 @@
+Einkaufsliste: Mengen bei Artikeln (z. B. „2 l Milch“ eintippen), Mengen aus Rezepten werden übernommen und zusammengerechnet.
+Abhaken nur noch über den Kreis, Tippen auf den Namen öffnet die Bearbeitung.
