@@ -11,12 +11,12 @@ import { checkCron } from './_lib/cron.js'
 //    "Authorization: Bearer <CRON_SECRET>" → prüft alle Haushalte,
 //  - zusätzlich beim Öffnen der App mit dem Anmelde-Token → prüft nur den eigenen Haushalt.
 //
-// Wer gerade Nachtruhe hat, bekommt die Erinnerung, sobald die Nachtruhe vorbei ist.
+// Wer gerade Nachtruhe hat, bekommt die verpassten Erinnerungen nach der Nachtruhe als einen Gesamtbericht.
 // Erinnerungen, die länger als MAX_LATE zurückliegen (z. B. weil der Zeitplan ausgefallen war), werden verworfen.
 
 type Reminder = { title?: string; body?: string; fireAt?: number; pending?: string[]; done?: boolean }
 
-const MAX_LATE = 12 * 60 * 60 * 1000
+const MAX_LATE = 16 * 60 * 60 * 1000
 
 async function processHousehold(
   db: import('firebase-admin/firestore').Firestore,
@@ -37,38 +37,68 @@ async function processHousehold(
     return profiles.get(uid)!
   }
 
+  // Zu alte Erinnerungen verwerfen, Rest pro Person sammeln
+  type Item = { doc: FirebaseFirestore.QueryDocumentSnapshot; r: Reminder; pending: string[] }
+  const items: Item[] = []
   for (const doc of due) {
     const r = doc.data() as Reminder
     if (now - (r.fireAt ?? now) > MAX_LATE) {
       await doc.ref.update({ done: true, pending: [], expired: true })
       continue
     }
-    const pending = (r.pending ?? members).filter((u) => members.includes(u))
-    const still: string[] = []
-    for (const uid of pending) {
-      const profile = await profileOf(uid)
-      if (isQuietNow(profile.get('quietHours') as QuietHours | undefined, new Date(now))) {
-        still.push(uid) // nach der Nachtruhe nachholen
-        continue
-      }
-      const tokens = (profile.get('fcmTokens') as string[] | undefined) ?? []
-      if (!tokens.length) continue
-      const result = await getMessaging().sendEachForMulticast({
-        tokens,
-        data: { title: `⏰ ${r.title ?? 'Erinnerung'}`, body: r.body || 'Erinnerung für den Haushalt', url: '/#aufgaben' },
-        webpush: { headers: { Urgency: 'high', TTL: '3600' } },
-      })
-      sent += result.successCount
-      await Promise.all(
-        result.responses.map((x, i) => {
-          const code = x.error?.code ?? ''
-          if (code.includes('registration-token-not-registered') || code.includes('invalid-argument')) {
-            return profile.ref.update({ fcmTokens: FieldValue.arrayRemove(tokens[i]) })
-          }
-        }),
-      )
+    items.push({ doc, r, pending: (r.pending ?? members).filter((u) => members.includes(u)) })
+  }
+
+  const delivered = new Map<string, Set<string>>() // Erinnerung -> Personen, die erledigt sind
+  for (const uid of members) {
+    const mine = items.filter((it) => it.pending.includes(uid)).sort((a, b) => (a.r.fireAt ?? 0) - (b.r.fireAt ?? 0))
+    if (!mine.length) continue
+    const profile = await profileOf(uid)
+    const quietHours = profile.get('quietHours') as QuietHours | undefined
+    if (isQuietNow(quietHours, new Date(now))) continue // nach der Nachtruhe nachholen
+    for (const it of mine) {
+      if (!delivered.has(it.doc.id)) delivered.set(it.doc.id, new Set())
+      delivered.get(it.doc.id)!.add(uid)
     }
-    await doc.ref.update({ pending: still, done: still.length === 0, ...(still.length === 0 ? { sentAt: now } : {}) })
+    const tokens = (profile.get('fcmTokens') as string[] | undefined) ?? []
+    if (!tokens.length) continue
+
+    // Eine einzelne Erinnerung wie gewohnt, mehrere (z. B. nach der Nachtruhe) als ein kurzer Gesamtbericht
+    const tz = quietHours?.tz || 'Europe/Berlin'
+    const clock = (ms: number) => new Intl.DateTimeFormat('de-DE', { timeZone: tz, hour: '2-digit', minute: '2-digit' }).format(new Date(ms))
+    const late = mine.some((it) => now - (it.r.fireAt ?? now) > 15 * 60 * 1000)
+    let title: string
+    let body: string
+    if (mine.length === 1) {
+      const r = mine[0].r
+      title = `⏰ ${r.title ?? 'Erinnerung'}`
+      body = late ? `Verpasst um ${clock(r.fireAt ?? now)} Uhr (Nachtruhe)` : r.body || 'Erinnerung für den Haushalt'
+    } else {
+      title = late ? `⏰ ${mine.length} Erinnerungen während der Nachtruhe` : `⏰ ${mine.length} Erinnerungen`
+      const lines = mine.map((it) => `${clock(it.r.fireAt ?? now)} ${it.r.title ?? 'Erinnerung'}${it.r.body ? ` (${it.r.body})` : ''}`)
+      body = lines.length > 6 ? `${lines.slice(0, 6).join('\n')}\nund ${lines.length - 6} weitere` : lines.join('\n')
+    }
+    const result = await getMessaging().sendEachForMulticast({
+      tokens,
+      data: { title, body, url: '/#aufgaben' },
+      webpush: { headers: { Urgency: 'high', TTL: '3600' } },
+    })
+    sent += result.successCount
+    await Promise.all(
+      result.responses.map((x, i) => {
+        const code = x.error?.code ?? ''
+        if (code.includes('registration-token-not-registered') || code.includes('invalid-argument')) {
+          return profile.ref.update({ fcmTokens: FieldValue.arrayRemove(tokens[i]) })
+        }
+      }),
+    )
+  }
+
+  for (const it of items) {
+    const done = delivered.get(it.doc.id)
+    if (!done) continue
+    const still = it.pending.filter((u) => !done.has(u))
+    await it.doc.ref.update({ pending: still, done: still.length === 0, ...(still.length === 0 ? { sentAt: now } : {}) })
   }
   return sent
 }
