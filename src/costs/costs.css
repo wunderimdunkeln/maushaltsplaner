@@ -19,8 +19,11 @@
 .danger-text { color: #c0392b; }
 .balance-card { max-width: none; text-align: center; }
 .balance-text { margin: 0; font-size: 1.15rem; }
-.get { color: var(--green); }
-.owe { color: #d35400; }
+/* Beträge: positiv (du bekommst) gedämpftes Grün, negativ (du schuldest) gedämpftes Rot – unabhängig vom Farbschema */
+:root { --amount-pos: #4a8a62; --amount-neg: #b65a50; }
+:root[data-theme='dark'] { --amount-pos: #85bb98; --amount-neg: #dd8f86; }
+.get { color: var(--amount-pos); }
+.owe { color: var(--amount-neg); }
 .item.expense { cursor: pointer; flex-wrap: nowrap; }
 .item.settlement { cursor: default; }
 .exp-icon { font-size: 1.4rem; width: 1.8rem; text-align: center; }

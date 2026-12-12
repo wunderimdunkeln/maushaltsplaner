@@ -33,6 +33,7 @@ import {
 import GroupForm from './GroupForm'
 import GroupsOverview from './GroupsOverview'
 import { noteCost } from './notify'
+import { useScreenScroll } from './useScreenScroll'
 
 type CostsSettings = {
   order?: string[]
@@ -56,6 +57,9 @@ export default function Costs() {
   const householdRef = doc(db, 'households', hid)
   const [selected, setSelected] = useState<string | null>(null)
   const [view, setView] = useState<View>({ type: 'list' })
+  // Gruppenliste merkt sich ihre Position (zurück aus einer Ausgabe), alles andere startet oben
+  const screenKey = selected === null ? 'overview' : `${selected}:${view.type}`
+  useScreenScroll(screenKey, selected !== null && view.type === 'list' ? `list:${selected}` : undefined)
 
   useEffect(
     () =>
