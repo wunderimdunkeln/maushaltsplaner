@@ -18,22 +18,50 @@ const SOURCES: Record<CountedTab, string[]> = {
 type Baseline = { init: string[]; docs: Record<string, string> }
 
 // Stabiler Fingerabdruck eines Dokuments (Feldreihenfolge egal)
-function fingerprint(value: unknown): string {
+function serialize(value: unknown): string {
   if (value && typeof value === 'object') {
     if ('toMillis' in value && typeof (value as { toMillis: unknown }).toMillis === 'function') {
       return `t${(value as { toMillis: () => number }).toMillis()}`
     }
-    if (Array.isArray(value)) return `[${value.map(fingerprint).join(',')}]`
+    if (Array.isArray(value)) return `[${value.map(serialize).join(',')}]`
     const obj = value as Record<string, unknown>
     return `{${Object.keys(obj)
       .sort()
-      .map((k) => `${k}:${fingerprint(obj[k])}`)
+      .map((k) => `${k}:${serialize(obj[k])}`)
       .join(',')}}`
   }
   return JSON.stringify(value) ?? 'u'
 }
 
-const storageKey = (uid: string, hid: string, tab: CountedTab) => `mhp-seen-${uid}-${hid}-${tab}`
+// Nur ein kurzer Prüfwert (53 Bit) wird gespeichert, nicht der ganze Inhalt. Vorher landeten z. B.
+// Rezeptfotos komplett im Gerätespeicher (localStorage, nur ca. 5 MB) und wurden bei jeder Änderung neu geschrieben.
+function hash(text: string): string {
+  let h1 = 0xdeadbeef
+  let h2 = 0x41c6ce57
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i)
+    h1 = Math.imul(h1 ^ c, 2654435761)
+    h2 = Math.imul(h2 ^ c, 1597334677)
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909)
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909)
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36)
+}
+
+const fingerprint = (data: DocumentData) => hash(serialize(data))
+
+// v2: Prüfwerte statt Volltext. Alte Einträge (mhp-seen-…) werden einmalig gelöscht.
+const storageKey = (uid: string, hid: string, tab: CountedTab) => `mhp-seen2-${uid}-${hid}-${tab}`
+function dropOldBaselines() {
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const k = localStorage.key(i)
+      if (k?.startsWith('mhp-seen-')) localStorage.removeItem(k)
+    }
+  } catch {
+    // egal
+  }
+}
 
 function load(uid: string, hid: string, tab: CountedTab): Baseline {
   try {
@@ -52,10 +80,12 @@ export function useChangeCounts(uid: string | undefined, hid: string | undefined
 
   useEffect(() => {
     if (!uid || !hid) return
+    dropOldBaselines()
     const tabs = Object.keys(SOURCES) as CountedTab[]
     const baselines = Object.fromEntries(tabs.map((t) => [t, load(uid, hid, t)])) as Record<CountedTab, Baseline>
     const current = Object.fromEntries(tabs.map((t) => [t, {} as Record<string, string>])) as Record<CountedTab, Record<string, string>>
     const ownPending = new Set<string>()
+    const printsByColl: Record<string, Record<string, string>> = {}
     const saveTimers: Partial<Record<CountedTab, ReturnType<typeof setTimeout>>> = {}
 
     const save = (tab: CountedTab) => {
@@ -105,10 +135,14 @@ export function useChangeCounts(uid: string | undefined, hid: string | undefined
           const prefix = `${coll}/`
           const cur = current[tab]
           for (const k of Object.keys(cur)) if (k.startsWith(prefix)) delete cur[k]
-          const prints: Record<string, string> = {}
-          snap.docs.forEach((d) => {
-            prints[prefix + d.id] = fingerprint(d.data() as DocumentData)
-          })
+          // Nur geänderte Dokumente neu berechnen (Rezepte mit Fotos sind groß);
+          // reine Metadaten-Wechsel liefern hier keine Änderungen
+          const prints = (printsByColl[coll] ??= {})
+          for (const ch of snap.docChanges()) {
+            const key = prefix + ch.doc.id
+            if (ch.type === 'removed') delete prints[key]
+            else prints[key] = fingerprint(ch.doc.data() as DocumentData)
+          }
           Object.assign(cur, prints)
 
           const base = baselines[tab]

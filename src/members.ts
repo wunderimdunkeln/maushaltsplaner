@@ -9,15 +9,18 @@ function firstName(raw: string) {
   return base ? base.charAt(0).toUpperCase() + base.slice(1) : ''
 }
 
+const NAMES_REFRESH_MS = 24 * 60 * 60 * 1000
+
 /** Namen aller Mitglieder serverseitig aus ihren Profilen in den Haushalt übernehmen */
 async function refreshMemberNames(householdId: string) {
   const token = await auth.currentUser?.getIdToken()
-  if (!token) return
-  await fetch('/api/member-names', {
+  if (!token) throw new Error('nicht angemeldet')
+  const res = await fetch('/api/member-names', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify({ householdId }),
   })
+  if (!res.ok) throw new Error(`member-names ${res.status}`)
 }
 
 /**
@@ -35,9 +38,21 @@ export function useSyncMyName() {
       updateDoc(doc(db, 'households', hid), { [`memberNames.${me}`]: myName }).catch(() => {})
     }
   }, [hid, me, myName, storedName])
-  // Einmal pro App-Start auch die Namen der anderen aus ihren Profilen holen
+  // Höchstens einmal am Tag auch die Namen der anderen aus ihren Profilen holen
+  // (vorher bei jedem App-Start: unnötiger Serveraufruf, Namen ändern sich selten)
   useEffect(() => {
-    if (hid && me) refreshMemberNames(hid).catch(() => {})
+    if (!hid || !me) return
+    const key = `mhp-names-${hid}`
+    let last = 0
+    try {
+      last = Number(localStorage.getItem(key)) || 0
+    } catch {
+      // egal
+    }
+    if (Date.now() - last < NAMES_REFRESH_MS) return
+    refreshMemberNames(hid)
+      .then(() => localStorage.setItem(key, String(Date.now())))
+      .catch(() => {})
   }, [hid, me])
 }
 
