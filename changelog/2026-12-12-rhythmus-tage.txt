@@ -1,0 +1,1 @@
+Wiederkehrende Aufgaben mit festem Termin: bei wöchentlich Wochentage wählen (z. B. Di und Fr), bei monatlich ein Datum oder z. B. „2. Dienstag“ bzw. „letzter Freitag“.
