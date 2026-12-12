@@ -1,0 +1,2 @@
+Neue Einstellung „Symbole“ unter Haushalt → Darstellung: bunt wie bisher oder reduziert als schlichte Linien-Symbole.
+Im reduzierten Stil zeigen Einkaufsliste, Kategorien, Kostengruppen, Rezepte und Aufgaben einfarbige Symbole in der gewählten Farbe.

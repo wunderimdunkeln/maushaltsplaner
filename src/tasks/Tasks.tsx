@@ -1,3 +1,4 @@
+import Icon from '../components/Icon'
 import {
   addDoc,
   collection,
@@ -310,7 +311,7 @@ function TaskList() {
       {members.length > 1 && (
         <section className="card task-summary">
           <p className="balance-text">
-            {myOpenToday === 0 ? 'Für dich steht heute nichts an 🎉' : `Heute ${myOpenToday === 1 ? 'steht 1 Aufgabe' : `stehen ${myOpenToday} Aufgaben`} für dich an`}
+            {myOpenToday === 0 ? <>Für dich steht heute nichts an <Icon e="🎉" /></> : `Heute ${myOpenToday === 1 ? 'steht 1 Aufgabe' : `stehen ${myOpenToday} Aufgaben`} für dich an`}
           </p>
           <p className="muted small">
             Letzte 30 Tage erledigt: {members.map((m) => `${nameOf(m)} ${counts[m]}`).join(' · ')}
@@ -331,7 +332,7 @@ function TaskList() {
         return (
           <section className="card stack suggestion">
             <p className="suggestion-text">
-              📅 Wann ist <strong>{t.title}</strong> wieder dran?
+              <Icon e="📅" /> Wann ist <strong>{t.title}</strong> wieder dran?
             </p>
             <div className="chips">
               {quickPicks.map(([label, d]) => (
@@ -348,7 +349,7 @@ function TaskList() {
             </div>
             {r && (
               <button className="chip" onClick={() => makeRegular(t, r.every)}>
-                🔁 Ab jetzt {repeatLabel(gapToRepeat(r.every))}
+                <Icon e="🔁" /> Ab jetzt {repeatLabel(gapToRepeat(r.every))}
               </button>
             )}
             <div className="chips">
@@ -369,11 +370,11 @@ function TaskList() {
         return (
           <section key={`rhythm-${t.id}`} className="card stack suggestion">
             <p className="suggestion-text">
-              💡 <strong>{t.title}</strong> war bisher etwa alle {r.every} Tage dran. Soll die Aufgabe {repeatLabel(rep)} wiederkommen?
+              <Icon e="💡" /> <strong>{t.title}</strong> war bisher etwa alle {r.every} Tage dran. Soll die Aufgabe {repeatLabel(rep)} wiederkommen?
             </p>
             <div className="chips">
               <button className="chip active" onClick={() => makeRegular(t, r.every)}>
-                🔁 Ja, {repeatLabel(rep)}
+                <Icon e="🔁" /> Ja, {repeatLabel(rep)}
               </button>
               <button className="chip" onClick={() => updateDoc(doc(col, t.id), { rhythmDeclined: r.count })}>
                 Unregelmäßig lassen
@@ -386,7 +387,7 @@ function TaskList() {
       {suggestions.map((sg) => (
         <section key={sg.key} className="card stack suggestion">
           <p className="suggestion-text">
-            💡 <strong>{sg.title}</strong>? Das war zuletzt {agoLabel(sg.last, now)} dran, sonst etwa alle {sg.every} Tage.
+            <Icon e="💡" /> <strong>{sg.title}</strong>? Das war zuletzt {agoLabel(sg.last, now)} dran, sonst etwa alle {sg.every} Tage.
             {members.length > 1 && sg.lastBy && (() => {
               const next = nextPeople(sg, members)
               return next.length === 1 ? (next[0] === me ? ' Diesmal wärst du dran.' : ` Diesmal wäre ${nameOf(next[0])} dran.`) : ''
@@ -397,7 +398,7 @@ function TaskList() {
               Ja, für heute anlegen
             </button>
             <button className="chip" onClick={() => acceptSuggestion(sg, true)}>
-              🔁 {repeatLabel(gapToRepeat(sg.every))} anlegen
+              <Icon e="🔁" /> {repeatLabel(gapToRepeat(sg.every))} anlegen
             </button>
             <button className="chip" onClick={() => setPattern(sg.key, { snoozeUntil: addDays(now, Math.max(2, Math.ceil(sg.every / 3))) })}>
               Später
@@ -617,7 +618,7 @@ function TaskItem({ task: t, now, me, multi, nameOf, onDone, onSkip, onHandOver,
         <span className="small muted">
           {t.due && <span className={overdue ? 'owe' : ''}>{dueLabel(t.due, now)}</span>}
           {t.due && ' · '}
-          {t.repeat ? `🔁 ${repeatLabel(t.repeat)}` : t.irregular ? '〰 unregelmäßig' : 'einmalig'}
+          {t.repeat ? <><Icon e="🔁" /> {repeatLabel(t.repeat)}</> : t.irregular ? '〰 unregelmäßig' : 'einmalig'}
           {who && (
             <>
               {' · '}
@@ -649,7 +650,7 @@ function TaskItem({ task: t, now, me, multi, nameOf, onDone, onSkip, onHandOver,
             </button>
           )}
           <button className="chip danger" onClick={() => { setMenu(false); onDelete() }}>
-            🗑 Löschen
+            <Icon e="🗑" /> Löschen
           </button>
         </div>
       )}

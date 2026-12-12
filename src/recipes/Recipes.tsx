@@ -1,3 +1,4 @@
+import Icon from '../components/Icon'
 import { collection, onSnapshot, orderBy, query } from 'firebase/firestore'
 import { useEffect, useMemo, useState } from 'react'
 import { db } from '../firebase'
@@ -212,7 +213,7 @@ export default function Recipes({ sharedUrl, sharedText, onSharedHandled }: Prop
             setView({ mode: 'bulk', drafts })
           }}
         />
-        <button onClick={() => { setHint(''); setView({ mode: 'edit', draft: emptyDraft() }) }}>✏️ Selbst eingeben</button>
+        <button onClick={() => { setHint(''); setView({ mode: 'edit', draft: emptyDraft() }) }}><Icon e="✏" /> Selbst eingeben</button>
       </div>
     )
   }
@@ -228,7 +229,7 @@ export default function Recipes({ sharedUrl, sharedText, onSharedHandled }: Prop
       </div>
       {recipes.length > 0 && (
         <button className="plan-open" onClick={() => setView({ mode: 'plan' })}>
-          📅 Wochenplan
+          <Icon e="📅" /> Wochenplan
         </button>
       )}
       {allCategories.length > 0 && (
@@ -254,7 +255,7 @@ export default function Recipes({ sharedUrl, sharedText, onSharedHandled }: Prop
             {r.imageUrl ? (
               <img src={r.imageUrl} alt="" loading="lazy" referrerPolicy="no-referrer" />
             ) : (
-              <div className="noimg">🍲</div>
+              <div className="noimg"><Icon e="🍲" /></div>
             )}
             <span className="t">{r.title}</span>
             {r.totalTime && <span className="muted small">{r.totalTime}</span>}

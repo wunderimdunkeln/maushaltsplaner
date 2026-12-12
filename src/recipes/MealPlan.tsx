@@ -1,3 +1,4 @@
+import Icon from '../components/Icon'
 import { onSnapshot, orderBy, query, where } from 'firebase/firestore'
 import { useEffect, useMemo, useState } from 'react'
 import { useSession } from '../session'
@@ -125,7 +126,7 @@ export default function MealPlan({ recipes, onOpen }: Props) {
             ))}
           </ul>
           <button className="primary" disabled={busy || selected.size === 0} onClick={addSelected}>
-            🛒 {selected.size} {selected.size === 1 ? 'Zutat' : 'Zutaten'} auf die Einkaufsliste
+            <Icon e="🛒" /> {selected.size} {selected.size === 1 ? 'Zutat' : 'Zutaten'} auf die Einkaufsliste
           </button>
         </section>
       </div>
@@ -174,7 +175,7 @@ export default function MealPlan({ recipes, onOpen }: Props) {
         })}
       </ul>
       <button className="primary" disabled={upcoming === 0} onClick={collectIngredients}>
-        🛒 Zutaten auf die Einkaufsliste
+        <Icon e="🛒" /> Zutaten auf die Einkaufsliste
       </button>
       {upcoming === 0 && <p className="muted small">Plane Gerichte ab heute ein, dann kannst du ihre Zutaten mit einem Tipp auf die Liste setzen.</p>}
       {info && <p className="small">{info}</p>}

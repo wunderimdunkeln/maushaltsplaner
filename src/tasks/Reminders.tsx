@@ -1,3 +1,4 @@
+import Icon from '../components/Icon'
 import { addDoc, collection, deleteDoc, doc, onSnapshot, query, serverTimestamp, updateDoc, where, writeBatch } from 'firebase/firestore'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { SaveStatus, useAutoSave } from '../components/autosave'
@@ -148,7 +149,7 @@ export default function Reminders() {
   return (
     <div className="stack">
       <div className="task-toolbar">
-        <button onClick={() => fileRef.current?.click()}>📅 Kalender importieren</button>
+        <button onClick={() => fileRef.current?.click()}><Icon e="📅" /> Kalender importieren</button>
         <button className="primary" onClick={() => setView({ type: 'form' })}>
           + Erinnerung
         </button>

@@ -1,3 +1,4 @@
+import Icon from '../components/Icon'
 import { useState } from 'react'
 import { useSession } from '../session'
 import { addShoppingItems } from '../shopping/store'
@@ -80,7 +81,7 @@ export default function RecipeView({ recipe, onEdit, initialFactor = 1 }: Props)
       {recipe.description && <p>{recipe.description}</p>}
 
       <div className="plan-row">
-        <button onClick={() => setPlanOpen(!planOpen)}>📅 In den Wochenplan</button>
+        <button onClick={() => setPlanOpen(!planOpen)}><Icon e="📅" /> In den Wochenplan</button>
         {planOpen && (
           <div className="chips">
             {Array.from({ length: 7 }, (_, i) => addDays(todayISO(), i)).map((d) => (
@@ -124,7 +125,7 @@ export default function RecipeView({ recipe, onEdit, initialFactor = 1 }: Props)
             ))}
           </ul>
           <button className="primary" disabled={busy || selected.size === 0} onClick={addToList}>
-            🛒 {selected.size} {selected.size === 1 ? 'Zutat' : 'Zutaten'} auf die Einkaufsliste
+            <Icon e="🛒" /> {selected.size} {selected.size === 1 ? 'Zutat' : 'Zutaten'} auf die Einkaufsliste
           </button>
           {info && <p className="small">{info}</p>}
         </section>
@@ -153,7 +154,7 @@ export default function RecipeView({ recipe, onEdit, initialFactor = 1 }: Props)
           Originalrezept öffnen ↗
         </a>
       )}
-      <button onClick={onEdit}>✏️ Bearbeiten</button>
+      <button onClick={onEdit}><Icon e="✏" /> Bearbeiten</button>
     </article>
   )
 }

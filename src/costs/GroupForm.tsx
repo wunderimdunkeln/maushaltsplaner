@@ -1,3 +1,4 @@
+import Icon, { useIconText } from '../components/Icon'
 import { useState, type FormEvent } from 'react'
 import { SaveStatus, useAutoSave } from '../components/autosave'
 import { GROUP_ICONS, type ExpenseGroup } from './money'
@@ -27,6 +28,7 @@ export default function GroupForm({
   onCancel,
 }: Props) {
   const [name, setName] = useState(initial?.name ?? '')
+  const iconText = useIconText()
   const [icon, setIcon] = useState(initial?.icon ?? GROUP_ICONS[1])
   const [makeDefault, setMakeDefault] = useState(isDefault)
   const [busy, setBusy] = useState(false)
@@ -74,7 +76,7 @@ export default function GroupForm({
             className={i === icon ? 'chip active icon-chip' : 'chip icon-chip'}
             onClick={() => setIcon(i)}
           >
-            {i}
+            <Icon e={i} />
           </button>
         ))}
       </div>
@@ -112,7 +114,7 @@ export default function GroupForm({
                 <select value={moveTo} onChange={(e) => setMoveTo(e.target.value)}>
                   {moveTargets.map((g) => (
                     <option key={g.id} value={g.id}>
-                      {g.icon} {g.name}
+                      {iconText(g.icon, g.name)}
                     </option>
                   ))}
                 </select>
