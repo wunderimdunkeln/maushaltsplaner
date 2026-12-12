@@ -1,7 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { initAdmin } from './_lib/admin.js'
 import { checkCron } from './_lib/cron.js'
-import { findSuggestions, patternKey, type PatternState } from './_lib/patterns.js'
+import { findSuggestions, nextPeople, patternKey, type PatternState } from './_lib/patterns.js'
 
 // Tägliche Erinnerung an fällige Haushaltsaufgaben.
 // Wird von Vercel einmal am Morgen aufgerufen (siehe "crons" in vercel.json).
@@ -38,6 +38,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const log = (await household.ref.collection('taskLog').where('date', '>=', since).get()).docs.map((d) => ({
         title: String(d.get('title') ?? ''),
         date: String(d.get('date') ?? ''),
+        by: d.get('by') as string | undefined,
       }))
       const states = (household.get('taskPatterns') as Record<string, PatternState> | undefined) ?? {}
       const skip = new Set(allTasks.filter((t) => !t.done || t.repeat).map((t) => patternKey(t.title ?? '')))
@@ -47,7 +48,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return !asked || Date.parse(today) - Date.parse(asked) >= Math.max(2, Math.ceil(sg.every / 3)) * 86_400_000
       })
       for (const sg of ask) {
-        for (const uid of members) {
+        // Nur die Person fragen, die es beim letzten Mal nicht erledigt hat
+        for (const uid of nextPeople(sg, members)) {
           const profile = await db.doc(`users/${uid}`).get()
           if (profile.get('taskReminders') === false) continue
           const tokens = (profile.get('fcmTokens') as string[] | undefined) ?? []
@@ -56,7 +58,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             tokens,
             data: {
               title: `💡 Bald wieder: ${sg.title}?`,
-              body: `Das wurde sonst etwa alle ${sg.every} Tage erledigt. Tippe, um es anzulegen.`,
+              body: `Diesmal wärst du dran – sonst etwa alle ${sg.every} Tage. Tippe, um es anzulegen.`,
               url: '/#aufgaben',
             },
             webpush: { headers: { Urgency: 'normal', TTL: '43200' } },

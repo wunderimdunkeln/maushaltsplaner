@@ -16,7 +16,7 @@ import { db } from '../firebase'
 import { noteTask } from '../notifications'
 import { useMembers } from '../members'
 import { useSession } from '../session'
-import { findSuggestions, patternKey, type PatternState, type Suggestion } from '../../api/_lib/patterns'
+import { findSuggestions, nextPeople, patternKey, type PatternState, type Suggestion } from '../../api/_lib/patterns'
 import TaskForm from './TaskForm'
 import SwipeItem from '../components/SwipeItem'
 import Reminders from './Reminders'
@@ -149,9 +149,14 @@ function TaskList() {
       repeat: recurring ? { every: sg.every, unit: 'day' } : null,
       fixedRhythm: false,
       anchor: null,
-      assignMode: 'anyone',
-      assignee: null,
-      rotation: [],
+      // Dran ist, wer es beim letzten Mal nicht gemacht hat; bei Wiederholung danach abwechselnd
+      ...(() => {
+        const next = nextPeople(sg, members)
+        if (next.length !== 1) return { assignMode: 'anyone' as const, assignee: null, rotation: [] as string[] }
+        return recurring && members.length > 1
+          ? { assignMode: 'rotate' as const, assignee: next[0], rotation: members }
+          : { assignMode: 'fixed' as const, assignee: next[0], rotation: [] as string[] }
+      })(),
       createdBy: me,
     }
     await addDoc(col, { ...draft, done: false, lastDone: null, createdAt: serverTimestamp() })
@@ -265,6 +270,10 @@ function TaskList() {
         <section key={sg.key} className="card stack suggestion">
           <p className="suggestion-text">
             💡 <strong>{sg.title}</strong>? Das war zuletzt {agoLabel(sg.last, now)} dran, sonst etwa alle {sg.every} Tage.
+            {members.length > 1 && sg.lastBy && (() => {
+              const next = nextPeople(sg, members)
+              return next.length === 1 ? (next[0] === me ? ' Diesmal wärst du dran.' : ` Diesmal wäre ${nameOf(next[0])} dran.`) : ''
+            })()}
           </p>
           <div className="chips">
             <button className="chip active" onClick={() => acceptSuggestion(sg, false)}>

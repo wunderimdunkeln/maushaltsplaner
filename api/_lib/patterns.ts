@@ -2,9 +2,15 @@
 // Idee: Eine einmalige Aufgabe mit gleichem Titel (z. B. „Pfand wegbringen“) wird immer wieder angelegt und
 // abgehakt. Aus den Abständen der Erledigungen schätzen wir, wann sie wieder dran sein könnte.
 
-export type LogLike = { title: string; date: string } // date: JJJJ-MM-TT
+export type LogLike = { title: string; date: string; by?: string } // date: JJJJ-MM-TT
 export type PatternState = { snoozeUntil?: string; never?: boolean; askedOn?: string }
-export type Suggestion = { key: string; title: string; every: number; last: string; due: string; count: number }
+export type Suggestion = { key: string; title: string; every: number; last: string; due: string; count: number; lastBy?: string }
+
+/** Wer ist diesmal dran? Die Person(en), die es beim letzten Mal nicht erledigt haben. */
+export const nextPeople = (sg: Suggestion, members: string[]) => {
+  const others = members.filter((m) => m !== sg.lastBy)
+  return others.length ? others : members
+}
 
 const DAY = 86_400_000
 const ms = (d: string) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10))
@@ -38,12 +44,16 @@ export function findSuggestions(
   skip: Set<string>,
   states: Record<string, PatternState> = {},
 ): Suggestion[] {
-  const byKey = new Map<string, { title: string; dates: Set<string> }>()
+  const byKey = new Map<string, { title: string; dates: Set<string>; lastDate: string; lastBy?: string }>()
   for (const e of log) {
     const key = patternKey(e.title)
     if (!key || skip.has(key)) continue
-    const g = byKey.get(key) ?? { title: e.title, dates: new Set<string>() }
+    const g = byKey.get(key) ?? { title: e.title, dates: new Set<string>(), lastDate: '', lastBy: undefined as string | undefined }
     g.dates.add(e.date)
+    if (e.date >= g.lastDate) {
+      g.lastDate = e.date
+      g.lastBy = e.by ?? g.lastBy
+    }
     byKey.set(key, g)
   }
   const out: Suggestion[] = []
@@ -62,7 +72,7 @@ export function findSuggestions(
     if (ms(today) - ms(last) > every * 2.5 * DAY) continue
     const st = states[key]
     if (st?.never || (st?.snoozeUntil && st.snoozeUntil > today)) continue
-    out.push({ key, title: g.title, every, last, due, count: dates.length })
+    out.push({ key, title: g.title, every, last, due, count: dates.length, lastBy: g.lastBy })
   }
   return out.sort((a, b) => a.due.localeCompare(b.due))
 }
