@@ -193,6 +193,26 @@ function InfoForm({
   )
 }
 
+/** Inhalt direkt im aufgeklappten Eintrag bearbeiten; speichert beim Tippen */
+function InfoTextEditor({ hid, info }: { hid: string; info: Info }) {
+  const [text, setText] = useState(info.text)
+  const { state } = useAutoSave(text, (t: string) =>
+    updateDoc(doc(db, 'households', hid, 'infos', info.id), { text: t, updatedAt: serverTimestamp() }),
+  )
+  return (
+    <>
+      <textarea
+        className="info-text"
+        rows={Math.min(10, Math.max(3, text.split('\n').length + 1))}
+        value={text}
+        placeholder="Inhalt eintragen …"
+        onChange={(e) => setText(e.target.value)}
+      />
+      {state !== 'idle' && <SaveStatus state={state} />}
+    </>
+  )
+}
+
 /** Haushaltswissen: WLAN, Verträge, Garantien … an einem Ort, mit Erinnerung vor Fristen */
 export default function Knowledge({ openId, onOpened }: { openId?: string | null; onOpened?: () => void }) {
   const { hid, me, members } = useMembers()
@@ -269,6 +289,7 @@ export default function Knowledge({ openId, onOpened }: { openId?: string | null
 
   const row = (info: Info) => (
     <li key={info.id} id={`info-${info.id}`} className="info-item">
+      <div className="info-row">
       <button className="info-head" onClick={() => setOpen(open === info.id ? null : info.id)} aria-expanded={open === info.id}>
         <span className="info-icon">{kindOf(info.kind).icon}</span>
         <span className="info-title">
@@ -283,12 +304,16 @@ export default function Knowledge({ openId, onOpened }: { openId?: string | null
           {open === info.id ? '⌃' : '⌄'}
         </span>
       </button>
+      <button className="icon-btn info-edit-btn" aria-label={`${info.title} bearbeiten`} onClick={() => setEditing(info.id)}>
+        ✏️
+      </button>
+      </div>
       {open === info.id && (
         <div className="info-body stack">
-          {info.text ? <p className="info-text">{info.text}</p> : <p className="muted small">Kein Inhalt.</p>}
+          <InfoTextEditor hid={hid} info={info} />
           <div className="btn-row">
             {info.text && <button onClick={() => copy(info)}>{copied === info.id ? 'Kopiert ✓' : '📋 Kopieren'}</button>}
-            <button onClick={() => setEditing(info.id)}>✏️ Bearbeiten</button>
+            <button onClick={() => setEditing(info.id)}>✏️ Titel, Art & Frist</button>
           </div>
         </div>
       )}

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { db } from '../firebase'
 import { useMembers } from '../members'
 import { noteBoard } from '../notifications'
+import { SaveStatus, useAutoSave } from '../components/autosave'
 import './household.css'
 
 export type BoardNote = { id: string; text: string; by: string; createdAt?: Timestamp | null; pinned?: boolean }
@@ -18,6 +19,36 @@ function ago(ms: number) {
   return d === 1 ? 'gestern' : `vor ${d} Tagen`
 }
 
+/** Notiz direkt bearbeiten: speichert beim Tippen, „Fertig“ oder Tippen daneben schließt */
+function NoteEditor({ hid, note, onClose }: { hid: string; note: BoardNote; onClose: () => void }) {
+  const [text, setText] = useState(note.text)
+  const valid = text.trim() !== ''
+  const { state, flush } = useAutoSave(valid ? text.trim() : null, (t: string) =>
+    updateDoc(doc(db, 'households', hid, 'notes', note.id), { text: t }),
+  )
+  const close = () => {
+    void flush()
+    onClose()
+  }
+  return (
+    <div className="stack" style={{ gap: '0.4rem' }}>
+      <textarea
+        rows={Math.min(8, Math.max(2, text.split('\n').length + 1))}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        autoFocus
+        onFocus={(e) => e.target.setSelectionRange(e.target.value.length, e.target.value.length)}
+      />
+      <div className="board-meta">
+        <SaveStatus state={state} invalid={valid ? undefined : 'Leere Notiz wird nicht gespeichert'} />
+        <button className="link small" onClick={close}>
+          Fertig
+        </button>
+      </div>
+    </div>
+  )
+}
+
 /** Pinnwand: kurze Notizen füreinander, z. B. „Paket kommt Dienstag“ */
 export default function Board() {
   const { hid, me, nameOf } = useMembers()
@@ -25,6 +56,7 @@ export default function Board() {
   const [loaded, setLoaded] = useState(false)
   const [text, setText] = useState('')
   const [undo, setUndo] = useState<BoardNote | null>(null)
+  const [editing, setEditing] = useState<string | null>(null)
   const undoTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const col = collection(db, 'households', hid, 'notes')
 
@@ -85,11 +117,21 @@ export default function Board() {
       <ul className="board">
         {sorted.map((n) => (
           <li key={n.id} className={n.pinned ? 'board-note pinned' : 'board-note'}>
-            <p>{n.text}</p>
+            {editing === n.id ? (
+              <NoteEditor hid={hid} note={n} onClose={() => setEditing(null)} />
+            ) : (
+              <p onClick={() => setEditing(n.id)} className="board-text" title="Zum Bearbeiten tippen">
+                {n.text}
+              </p>
+            )}
+            {editing !== n.id && (
             <div className="board-meta">
               <span className="muted small">
                 {n.by === me ? 'Ich' : nameOf(n.by)} · {ago(when(n))}
               </span>
+              <button className="icon-btn" aria-label="Bearbeiten" title="Bearbeiten" onClick={() => setEditing(n.id)}>
+                ✏️
+              </button>
               <button
                 className="icon-btn"
                 aria-label={n.pinned ? 'Nicht mehr oben halten' : 'Oben halten'}
@@ -102,6 +144,7 @@ export default function Board() {
                 ✓
               </button>
             </div>
+            )}
           </li>
         ))}
       </ul>

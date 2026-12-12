@@ -28,3 +28,11 @@
 .search-hit .s { display: block; font-size: 0.8rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .search-hit mark { background: color-mix(in srgb, var(--green) 25%, transparent); color: inherit; border-radius: 3px; }
 .topbar-actions { display: flex; align-items: center; gap: 0.6rem; }
+.board-text { cursor: text; }
+.board-note textarea { background: var(--card); }
+.board-meta .save-status { flex: 1; margin: 0; }
+.info-body textarea { background: var(--card); }
+.info-edit-btn { flex: none; }
+.info-row { display: flex; align-items: center; }
+.info-row .info-head { flex: 1; min-width: 0; }
+.info-body .save-status { margin: 0; }
