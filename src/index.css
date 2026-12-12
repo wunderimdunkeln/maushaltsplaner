@@ -123,6 +123,20 @@ button.link { border: none; background: none; color: var(--green); }
 .icon-btn { border: none; background: none; color: var(--muted); padding: 0.25rem 0.5rem; }
 .item .chips { padding: 0.25rem 0 0.25rem 2.2rem; }
 .item .cat-icon { margin-right: 0.4rem; }
+.item.swipe { touch-action: pan-y; transition: transform 0.25s ease; }
+.item.swipe.drag { transition: none; user-select: none; -webkit-user-select: none; background: color-mix(in srgb, var(--green) 10%, var(--card)); }
+.item .label {
+  background-image: linear-gradient(currentColor, currentColor);
+  background-repeat: no-repeat;
+  background-position: 0 55%;
+  background-size: calc(var(--strike, 0) * 100%) 2px;
+}
+.item.swipe.done .label { transition: background-size 0.25s ease; color: var(--muted); }
+.item .qty { font-weight: 700; color: var(--green); margin-right: 0.4rem; white-space: nowrap; }
+.item.checked .qty { color: var(--muted); }
+.item .need { display: block; font-size: 0.75rem; color: var(--muted); margin-top: 0.1rem; }
+.edit-row { width: 100%; display: grid; grid-template-columns: 2fr 1fr; gap: 0.5rem; }
+.edit-row input { width: 100%; min-width: 0; }
 .segmented { display: flex; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
 .segmented button { flex: 1; border: none; border-radius: 0; background: var(--bg); padding: 0.6rem 0.5rem; }
 .segmented button + button { border-left: 1px solid var(--border); }
