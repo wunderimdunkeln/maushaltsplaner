@@ -16,12 +16,13 @@ import { db } from '../firebase'
 import { noteTask } from '../notifications'
 import { useMembers } from '../members'
 import { useSession } from '../session'
-import { findSuggestions, nextPeople, patternKey, type PatternState, type Suggestion } from '../../api/_lib/patterns'
+import { findSuggestions, gapToRepeat, nextPeople, patternKey, typicalGap, type PatternState, type Suggestion } from '../../api/_lib/patterns'
 import TaskForm from './TaskForm'
 import SwipeItem from '../components/SwipeItem'
 import Reminders from './Reminders'
 import {
   addDays,
+  addRepeat,
   agoLabel,
   dueLabel,
   groupTasks,
@@ -48,6 +49,8 @@ function normalize(id: string, d: Record<string, unknown>): Task {
     note: String(d.note ?? ''),
     due: (d.due as string) ?? null,
     repeat: (d.repeat as Task['repeat']) ?? null,
+    irregular: !d.repeat && !!d.irregular,
+    rhythmDeclined: (d.rhythmDeclined as number) ?? null,
     fixedRhythm: !!d.fixedRhythm,
     anchor: (d.anchor as string) ?? null,
     assignMode: (d.assignMode as Task['assignMode']) ?? 'anyone',
@@ -92,6 +95,9 @@ function TaskList() {
   const [showLog, setShowLog] = useState(false)
   const [undo, setUndo] = useState<Undo | null>(null)
   const [quick, setQuick] = useState<string | null>(null)
+  // Unregelmäßige Aufgabe gerade abgehakt: nach dem nächsten Datum fragen
+  const [askNext, setAskNext] = useState<string | null>(null)
+  const [nextDate, setNextDate] = useState('')
   const undoTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const now = today()
 
@@ -137,6 +143,40 @@ function TaskList() {
     return findSuggestions(log, now, skip, patternStates ?? {})
   }, [log, tasks, now, patternStates])
 
+  // Unregelmäßige Aufgaben mit erkanntem Rhythmus (aus allen Erledigungen mit gleichem Titel)
+  const rhythms = useMemo(() => {
+    const out: Record<string, { every: number; count: number }> = {}
+    for (const t of tasks) {
+      if (!t.irregular || t.done) continue
+      const key = patternKey(t.title)
+      const dates = log.filter((e) => patternKey(e.title) === key).map((e) => e.date)
+      const every = typicalGap(dates)
+      if (every) out[t.id] = { every, count: new Set(dates).size }
+    }
+    return out
+  }, [tasks, log])
+  const rhythmOffers = tasks.filter((t) => {
+    const r = rhythms[t.id]
+    return r && t.id !== askNext && !(t.rhythmDeclined && r.count < t.rhythmDeclined + 3)
+  })
+
+  async function makeRegular(t: Task, every: number) {
+    const repeat = gapToRepeat(every)
+    const due = t.due ?? (t.lastDone ? addRepeat(t.lastDone.date, repeat) : now)
+    await updateDoc(doc(col, t.id), { repeat, irregular: false, fixedRhythm: false, anchor: null, due, rhythmDeclined: null })
+    if (askNext === t.id) setAskNext(null)
+    showUndo({
+      text: `„${t.title}“ jetzt ${repeatLabel(repeat)}`,
+      taskId: t.id,
+      prev: { repeat: null, irregular: true, fixedRhythm: t.fixedRhythm, anchor: t.anchor, due: t.due, rhythmDeclined: t.rhythmDeclined ?? null },
+    })
+  }
+
+  async function setNext(t: Task, due: string | null, finished = false) {
+    setAskNext(null)
+    await updateDoc(doc(col, t.id), finished ? { done: true } : { due })
+  }
+
   async function setPattern(key: string, state: PatternState) {
     await updateDoc(doc(db, 'households', hid), { [`taskPatterns.${key}`]: state })
   }
@@ -146,7 +186,9 @@ function TaskList() {
       title: sg.title,
       note: '',
       due: now,
-      repeat: recurring ? { every: sg.every, unit: 'day' } : null,
+      repeat: recurring ? gapToRepeat(sg.every) : null,
+      // Taucht immer wieder auf: als unregelmäßige Aufgabe anlegen, damit die App den Rhythmus lernt
+      irregular: !recurring,
       fixedRhythm: false,
       anchor: null,
       // Dran ist, wer es beim letzten Mal nicht gemacht hat; bei Wiederholung danach abwechselnd
@@ -178,7 +220,9 @@ function TaskList() {
     const logRef = doc(logCol)
     const changes: Partial<Task> = t.repeat
       ? { due: nextDue(t, now), assignee: nextAssignee(t, me, members), lastDone: { by: me, date: now } }
-      : { done: true, lastDone: { by: me, date: now } }
+      : t.irregular
+        ? { due: null, assignee: nextAssignee(t, me, members), lastDone: { by: me, date: now } }
+        : { done: true, lastDone: { by: me, date: now } }
     batch.update(doc(col, t.id), changes)
     batch.set(logRef, { taskId: t.id, title: t.title, by: me, date: now, at: serverTimestamp() })
     await batch.commit()
@@ -186,6 +230,12 @@ function TaskList() {
     if (t.repeat && changes.due) {
       text += ` · nächstes Mal ${dueLabel(changes.due, now)}`
       if (t.assignMode === 'rotate' && changes.assignee) text += changes.assignee === me ? ', dann bist du wieder dran' : `, dann ist ${nameOf(changes.assignee)} dran`
+    }
+    if (t.irregular) {
+      const r = rhythms[t.id]
+      setNextDate(addDays(now, r ? r.every : 7))
+      setAskNext(t.id)
+      if (t.assignMode === 'rotate' && changes.assignee && changes.assignee !== me) text += `, nächstes Mal ist ${nameOf(changes.assignee)} dran`
     }
     showUndo({ text, taskId: t.id, prev: snapshotOf(t), logId: logRef.id })
   }
@@ -209,6 +259,7 @@ function TaskList() {
     clearTimeout(undoTimer.current)
     const u = undo
     setUndo(null)
+    if (askNext === u.taskId) setAskNext(null)
     const batch = writeBatch(db)
     if (u.restore) batch.set(doc(col, u.taskId), { ...u.restore, createdAt: serverTimestamp() })
     else batch.update(doc(col, u.taskId), u.prev)
@@ -266,6 +317,71 @@ function TaskList() {
         </section>
       )}
 
+      {(() => {
+        const t = tasks.find((x) => x.id === askNext)
+        if (!t) return null
+        const r = rhythms[t.id]
+        const quickPicks: [string, string][] = [
+          ...(r ? ([[`wie üblich (${dueLabel(addDays(now, r.every), now)})`, addDays(now, r.every)]] as [string, string][]) : []),
+          ['in 1 Woche', addDays(now, 7)],
+          ['in 2 Wochen', addDays(now, 14)],
+          ['in 1 Monat', addRepeat(now, { every: 1, unit: 'month' })],
+        ]
+        return (
+          <section className="card stack suggestion">
+            <p className="suggestion-text">
+              📅 Wann ist <strong>{t.title}</strong> wieder dran?
+            </p>
+            <div className="chips">
+              {quickPicks.map(([label, d]) => (
+                <button key={label} className={`chip ${d === nextDate ? 'active' : ''}`} onClick={() => setNextDate(d)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div className="date-row">
+              <input type="date" value={nextDate} min={now} onChange={(e) => setNextDate(e.target.value)} />
+              <button className="primary" disabled={!nextDate} onClick={() => setNext(t, nextDate)}>
+                Übernehmen
+              </button>
+            </div>
+            {r && (
+              <button className="chip" onClick={() => makeRegular(t, r.every)}>
+                🔁 Ab jetzt {repeatLabel(gapToRepeat(r.every))}
+              </button>
+            )}
+            <div className="chips">
+              <button className="chip" onClick={() => setNext(t, null)}>
+                Ohne Datum
+              </button>
+              <button className="chip" onClick={() => setNext(t, null, true)}>
+                Wird nicht mehr gebraucht
+              </button>
+            </div>
+          </section>
+        )
+      })()}
+
+      {rhythmOffers.map((t) => {
+        const r = rhythms[t.id]
+        const rep = gapToRepeat(r.every)
+        return (
+          <section key={`rhythm-${t.id}`} className="card stack suggestion">
+            <p className="suggestion-text">
+              💡 <strong>{t.title}</strong> war bisher etwa alle {r.every} Tage dran. Soll die Aufgabe {repeatLabel(rep)} wiederkommen?
+            </p>
+            <div className="chips">
+              <button className="chip active" onClick={() => makeRegular(t, r.every)}>
+                🔁 Ja, {repeatLabel(rep)}
+              </button>
+              <button className="chip" onClick={() => updateDoc(doc(col, t.id), { rhythmDeclined: r.count })}>
+                Unregelmäßig lassen
+              </button>
+            </div>
+          </section>
+        )
+      })}
+
       {suggestions.map((sg) => (
         <section key={sg.key} className="card stack suggestion">
           <p className="suggestion-text">
@@ -280,7 +396,7 @@ function TaskList() {
               Ja, für heute anlegen
             </button>
             <button className="chip" onClick={() => acceptSuggestion(sg, true)}>
-              🔁 Alle {sg.every} Tage anlegen
+              🔁 {repeatLabel(gapToRepeat(sg.every))} anlegen
             </button>
             <button className="chip" onClick={() => setPattern(sg.key, { snoozeUntil: addDays(now, Math.max(2, Math.ceil(sg.every / 3))) })}>
               Später
@@ -471,7 +587,7 @@ function TaskItem({ task: t, now, me, multi, nameOf, onDone, onSkip, onHandOver,
         <span className="small muted">
           {t.due && <span className={overdue ? 'owe' : ''}>{dueLabel(t.due, now)}</span>}
           {t.due && ' · '}
-          {t.repeat ? `🔁 ${repeatLabel(t.repeat)}` : 'einmalig'}
+          {t.repeat ? `🔁 ${repeatLabel(t.repeat)}` : t.irregular ? '〰 unregelmäßig' : 'einmalig'}
           {who && (
             <>
               {' · '}
