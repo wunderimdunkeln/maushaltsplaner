@@ -1,0 +1,1 @@
+Einkaufsliste: Der Umschalter „Nach Laufweg / Nach Kategorie“ ist jetzt flacher.
