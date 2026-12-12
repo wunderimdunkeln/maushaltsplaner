@@ -1,3 +1,4 @@
 Pinnwand: Notizen antippen oder ✏️ zum Bearbeiten, Änderungen werden sofort gespeichert
 Wissen: Inhalt direkt im aufgeklappten Eintrag bearbeiten, ✏️ in jeder Zeile für Titel, Art und Frist
 Reduzierte Symbole jetzt auch in Pinnwand, Wissen, Urlaub, Suche, Kochmodus, „Was kann ich kochen?“ und bei den Einkaufslisten
+Einkauf: Die Listen (Supermarkt, Drogerie …) erscheinen beim Hochscrollen über der Eingabe statt darunter
