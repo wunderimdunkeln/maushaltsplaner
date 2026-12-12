@@ -8,6 +8,7 @@ import type { Recipe } from './types'
 import CookMode from './CookMode'
 import { cookedAgo, markCooked, setFavorite } from './api'
 import './cook.css'
+import { useBack } from '../backButton'
 
 type Props = { recipe: Recipe; onEdit: () => void; initialFactor?: number }
 
@@ -25,6 +26,7 @@ export default function RecipeView({ recipe, onEdit, initialFactor = 1 }: Props)
   const [info, setInfo] = useState('')
   const [busy, setBusy] = useState(false)
   const [cooking, setCooking] = useState(false)
+  useBack(cooking, () => setCooking(false))
   const [cookedInfo, setCookedInfo] = useState('')
   const today = new Date().toLocaleDateString('sv-SE')
   const cookedToday = recipe.lastCooked === today

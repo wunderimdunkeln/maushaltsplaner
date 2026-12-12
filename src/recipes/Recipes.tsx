@@ -13,6 +13,7 @@ import WhatCanICook from './WhatCanICook'
 import RecipeEditor from './RecipeEditor'
 import RecipeView from './RecipeView'
 import { emptyDraft, type Recipe, type RecipeDraft } from './types'
+import { useBack } from '../backButton'
 
 type View =
   | { mode: 'list' }
@@ -98,6 +99,15 @@ export default function Recipes({ sharedUrl, sharedText, onSharedHandled }: Prop
   const allCategories = useMemo(() => Array.from(new Set(recipes.flatMap((r) => r.categories))).sort(), [recipes])
   // Aus der Suche: #rezepte/<id> öffnet das Rezept
   useDeepLink('rezepte', (id) => setView({ mode: 'view', id }))
+  // Zurück-Taste: wie die „‹ …“-Knöpfe der jeweiligen Ansicht
+  useBack(view.mode !== 'list', () => {
+    setError('')
+    setHint('')
+    if (view.mode === 'view' && view.fromPlan) setView({ mode: 'plan' })
+    else if (view.mode === 'view' && view.fromPantry) setView({ mode: 'pantry' })
+    else if (view.mode === 'edit' && view.id) setView({ mode: 'view', id: view.id })
+    else setView({ mode: 'list' })
+  })
 
   const shown = recipes.filter(
     (r) =>

@@ -6,6 +6,7 @@ import { addShoppingItems } from '../shopping/store'
 import { addDays, addToPlan, dayLabel, planCol, removeFromPlan, todayISO, weekStart, type PlanEntry } from './planStore'
 import { baseServings, scaleIngredient } from './scale'
 import type { Recipe } from './types'
+import { useBack } from '../backButton'
 
 type Props = { recipes: Recipe[]; onOpen: (recipeId: string, factor: number) => void }
 
@@ -23,6 +24,8 @@ export default function MealPlan({ recipes, onOpen }: Props) {
   const [shopping, setShopping] = useState<{ names: string[]; selected: Set<number> } | null>(null)
   const [info, setInfo] = useState('')
   const [busy, setBusy] = useState(false)
+  useBack(!!picking, () => setPicking(null))
+  useBack(!!shopping, () => setShopping(null))
 
   useEffect(
     () =>

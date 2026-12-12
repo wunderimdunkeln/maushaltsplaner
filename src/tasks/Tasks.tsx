@@ -38,6 +38,7 @@ import {
 import './tasks.css'
 import { VacationBanner } from '../household/vacation'
 import { useDeepLink } from '../deepLink'
+import { useBack } from '../backButton'
 
 type View = { type: 'list' } | { type: 'new' } | { type: 'edit'; task: Task }
 type Filter = 'all' | string // 'all' oder uid
@@ -101,6 +102,7 @@ function TaskList({ openId, onOpened }: { openId: string | null; onOpened: () =>
   const [tasks, setTasks] = useState<Task[]>([])
   const [log, setLog] = useState<LogEntry[]>([])
   const [view, setView] = useState<View>({ type: 'list' })
+  useBack(view.type !== 'list', () => setView({ type: 'list' }))
   useEffect(() => {
     if (!openId) return
     const t = tasks.find((x) => x.id === openId)
@@ -566,6 +568,7 @@ type ItemProps = {
 
 function TaskItem({ task: t, now, me, multi, nameOf, onDone, onSkip, onHandOver, handOverTo, onEdit, onDelete, quick, onQuickOpen, onQuickClose, onQuickSave }: ItemProps) {
   const [menu, setMenu] = useState(false)
+  useBack(menu, () => setMenu(false))
   const quickForm = useRef<HTMLFormElement>(null)
   const lastSent = useRef('')
   // Schnellbearbeitung: Änderungen sofort speichern, Schließen per Enter oder Tippen daneben

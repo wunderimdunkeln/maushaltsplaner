@@ -6,6 +6,7 @@ import { useMembers } from '../members'
 import { noteBoard } from '../notifications'
 import { SaveStatus, useAutoSave } from '../components/autosave'
 import './household.css'
+import { useBack } from '../backButton'
 
 export type BoardNote = { id: string; text: string; by: string; createdAt?: Timestamp | null; pinned?: boolean }
 
@@ -58,6 +59,7 @@ export default function Board() {
   const [text, setText] = useState('')
   const [undo, setUndo] = useState<BoardNote | null>(null)
   const [editing, setEditing] = useState<string | null>(null)
+  useBack(editing !== null, () => setEditing(null))
   const undoTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const col = collection(db, 'households', hid, 'notes')
 

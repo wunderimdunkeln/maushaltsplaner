@@ -26,6 +26,7 @@ import ShopChips from './ShopChips'
 import SwipeItem from '../components/SwipeItem'
 import { mergeQuantity, splitQuantity } from './quantity'
 import { DEFAULT_SHOP, forgetCheck, homeShop, itemKey, learnCheck, movedValue, routeValue, sortShops, type Shop } from './route'
+import { useBack } from '../backButton'
 
 type Item = {
   id: string
@@ -53,6 +54,7 @@ export default function ShoppingList() {
   const [history, setHistory] = useState<HistoryEntry[]>([])
   const [text, setText] = useState('')
   const [editing, setEditing] = useState<string | null>(null)
+  useBack(editing !== null, () => setEditing(null))
   const [quick, setQuick] = useState<string | null>(null)
   const [hint, setHint] = useState('')
   const [undo, setUndo] = useState<Removed | null>(null)
