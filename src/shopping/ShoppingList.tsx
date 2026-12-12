@@ -464,7 +464,7 @@ export default function ShoppingList() {
       )}
       {hint && <p className="muted small">{hint}</p>}
 
-      <div className="segmented" role="tablist" aria-label="Sortierung">
+      <div className="segmented compact" role="tablist" aria-label="Sortierung">
         <button className={mode === 'route' ? 'active' : ''} onClick={() => mode !== 'route' && chooseShop(shop.id)}>
           🛒 Nach Laufweg
         </button>
