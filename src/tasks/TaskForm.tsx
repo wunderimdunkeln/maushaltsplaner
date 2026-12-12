@@ -29,7 +29,7 @@ export default function TaskForm({ members, me, nameOf, initial, onSave, onDelet
   const [everyText, setEveryText] = useState(String(initial?.repeat?.every ?? 3))
   const [unit, setUnit] = useState<RepeatUnit>(initial?.repeat?.unit ?? 'day')
   const [due, setDue] = useState(initial ? (initial.due ?? '') : today())
-  const [fixedRhythm, setFixedRhythm] = useState(initial?.fixedRhythm ?? false)
+  const [fixedRhythm, setFixedRhythm] = useState(initial?.fixedRhythm ?? true)
   const [mode, setMode] = useState<AssignMode>(initial?.assignMode ?? (multi ? 'rotate' : 'fixed'))
   const [assignee, setAssignee] = useState(initial?.assignee ?? me)
   const [rotation, setRotation] = useState<string[]>(() => {

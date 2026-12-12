@@ -1,0 +1,1 @@
+Neue wiederkehrende Aufgaben haben jetzt standardmäßig einen festen Termin (z. B. immer dienstags).
