@@ -16,9 +16,10 @@ type Props = {
   nameOf: (uid: string) => string
   onOpen: (id: string) => void
   onCreate: (name: string, icon: string, makeDefault: boolean) => Promise<void>
+  onAddExpense: (groupId: string) => void
 }
 
-export default function GroupsOverview({ hid, groups, defaultGroup, onReorder, expenses, members, me, nameOf, onOpen, onCreate }: Props) {
+export default function GroupsOverview({ hid, groups, defaultGroup, onReorder, expenses, members, me, nameOf, onOpen, onCreate, onAddExpense }: Props) {
   const [creating, setCreating] = useState(false)
   const [importing, setImporting] = useState(false)
   const [sorting, setSorting] = useState(false)
@@ -60,6 +61,7 @@ export default function GroupsOverview({ hid, groups, defaultGroup, onReorder, e
         onCancel={() => setImporting(false)}
       />
     )
+  const standard = groups.find((g) => g.id === defaultGroup)
   if (creating) return <GroupForm onSave={onCreate} onCancel={() => setCreating(false)} />
 
   return (
@@ -88,6 +90,11 @@ export default function GroupsOverview({ hid, groups, defaultGroup, onReorder, e
           ))
         )}
       </section>
+      {standard && (
+        <button className="primary" onClick={() => onAddExpense(standard.id)}>
+          + Ausgabe in <Icon e={standard.icon} /> {standard.name}
+        </button>
+      )}
 
       <ul className="list card">
         {perGroup.map(({ group, count, mine, spent }, index) => (

@@ -82,7 +82,7 @@ export default function GroupForm({
       </div>
       <label className="split-row">
         <input type="checkbox" checked={makeDefault} onChange={(e) => setMakeDefault(e.target.checked)} />
-        <span className="split-name">Standardgruppe (öffnet sich direkt im Kosten-Tab)</span>
+        <span className="split-name">Standardgruppe (Schnell-Knopf „+ Ausgabe“ in der Übersicht)</span>
       </label>
       {auto ? (
         <>
