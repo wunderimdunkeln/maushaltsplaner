@@ -18,6 +18,7 @@ import { noteAdded, noteChecked, noteRemoved } from '../notifications'
 import { useSession } from '../session'
 import { CATEGORIES, categoryOf, guessCategory, normalize, type CategoryId } from './categories'
 import ShopChips from './ShopChips'
+import SwipeItem from './SwipeItem'
 import { mergeQuantity, splitQuantity } from './quantity'
 import { DEFAULT_SHOP, forgetCheck, homeShop, itemKey, learnCheck, movedValue, routeValue, sortShops, type Shop } from './route'
 
@@ -308,7 +309,7 @@ export default function ShoppingList() {
 
   function renderRow(item: Item, showIcon = false) {
     return (
-      <li key={item.id} className={`item ${item.checked ? 'checked' : ''}`}>
+      <SwipeItem key={item.id} className={`item ${item.checked ? 'checked' : ''}`} enabled={!item.checked} onSwipe={() => toggle(item)}>
         <button className="check" aria-label={item.checked ? 'Wieder offen' : 'Abhaken'} onClick={() => toggle(item)}>
           {item.checked ? '✓' : ''}
         </button>
@@ -317,8 +318,10 @@ export default function ShoppingList() {
           onClick={() => !item.checked && setEditing(editing === item.id ? null : item.id)}
         >
           {showIcon && <span className="cat-icon">{categoryOf(item.category).icon}</span>}
-          {item.qty && <span className="qty">{item.qty}</span>}
-          {item.name}
+          <span className="label">
+            {item.qty && <span className="qty">{item.qty}</span>}
+            {item.name}
+          </span>
         </span>
         {!item.checked && (
           <button className="icon-btn" aria-label="Bearbeiten" onClick={() => setEditing(editing === item.id ? null : item.id)}>
@@ -399,7 +402,7 @@ export default function ShoppingList() {
             </button>
           </div>
         )}
-      </li>
+      </SwipeItem>
     )
   }
 
