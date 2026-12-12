@@ -56,7 +56,7 @@ async function notifyDone(names: string[]) {
   try {
     const reg = await navigator.serviceWorker.ready
     await reg.showNotification(`⏰ ${names.join(', ')} ${names.length > 1 ? 'sind' : 'ist'} fertig`, {
-      body: 'Eieruhr im Maushaltsplaner',
+      body: 'Eieruhr im Maushalt',
       tag: 'eieruhr',
       requireInteraction: true,
       icon: '/icon-192-v3.png',

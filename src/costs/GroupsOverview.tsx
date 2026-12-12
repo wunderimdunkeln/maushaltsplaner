@@ -2,6 +2,7 @@ import Icon from '../components/Icon'
 import { useMemo, useState } from 'react'
 import GroupForm from './GroupForm'
 import SplitwiseImport from './SplitwiseImport'
+import { useScreenScroll } from './useScreenScroll'
 import { balances, formatEuro, groupIdOf, settleUp, type Expense, type ExpenseGroup } from './money'
 
 type Props = {
@@ -21,6 +22,7 @@ export default function GroupsOverview({ hid, groups, defaultGroup, onReorder, e
   const [creating, setCreating] = useState(false)
   const [importing, setImporting] = useState(false)
   const [sorting, setSorting] = useState(false)
+  useScreenScroll(importing ? 'import' : creating ? 'create' : 'overview')
 
   function move(index: number, delta: number) {
     const ids = groups.map((g) => g.id)

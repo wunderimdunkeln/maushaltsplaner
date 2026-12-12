@@ -17,6 +17,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent }
 import { db } from '../firebase'
 import { noteAdded, noteChecked, noteRemoved } from '../notifications'
 import { useSession } from '../session'
+import { ESTIMATE, millis } from '../sorting'
 import { CATEGORIES, categoryOf, guessCategory, normalize, type CategoryId } from './categories'
 import ShopChips from './ShopChips'
 import SwipeItem from '../components/SwipeItem'
@@ -62,8 +63,12 @@ export default function ShoppingList() {
 
   useEffect(
     () =>
-      onSnapshot(query(collection(db, 'households', hid, 'shoppingItems'), orderBy('createdAt')), (snap) =>
-        setItems(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Item)),
+      onSnapshot(collection(db, 'households', hid, 'shoppingItems'), (snap) =>
+        setItems(
+          snap.docs
+            .map((d) => ({ id: d.id, ...d.data(ESTIMATE) }) as Item)
+            .sort((a, b) => millis(a.createdAt) - millis(b.createdAt)),
+        ),
       ),
     [hid],
   )

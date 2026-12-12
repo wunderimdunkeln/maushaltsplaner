@@ -1,5 +1,5 @@
 import Icon from '../components/Icon'
-import { collection, onSnapshot, orderBy, query } from 'firebase/firestore'
+import { collection, onSnapshot } from 'firebase/firestore'
 import { useEffect, useMemo, useState } from 'react'
 import { db } from '../firebase'
 import { useSession } from '../session'
@@ -36,8 +36,13 @@ export default function Recipes({ sharedUrl, sharedText, onSharedHandled }: Prop
 
   useEffect(
     () =>
-      onSnapshot(query(collection(db, 'households', hid, 'recipes'), orderBy('title')), (snap) =>
-        setRecipes(snap.docs.map((d) => ({ id: d.id, notes: '', ...d.data() }) as Recipe)),
+      // Ohne orderBy, damit Firestore den Listener mit den Tab-Zählern teilt (Rezepte samt Fotos nur einmal laden)
+      onSnapshot(collection(db, 'households', hid, 'recipes'), (snap) =>
+        setRecipes(
+          snap.docs
+            .map((d) => ({ id: d.id, notes: '', ...d.data() }) as Recipe)
+            .sort((a, b) => (a.title ?? '').localeCompare(b.title ?? '', 'de', { sensitivity: 'base' })),
+        ),
       ),
     [hid],
   )
@@ -253,7 +258,7 @@ export default function Recipes({ sharedUrl, sharedText, onSharedHandled }: Prop
         {shown.map((r) => (
           <button key={r.id} className="recipe-card" onClick={() => setView({ mode: 'view', id: r.id })}>
             {r.imageUrl ? (
-              <img src={r.imageUrl} alt="" loading="lazy" referrerPolicy="no-referrer" />
+              <img src={r.imageUrl} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
             ) : (
               <div className="noimg"><Icon e="🍲" /></div>
             )}
