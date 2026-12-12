@@ -47,8 +47,8 @@ export default defineConfig({
       injectManifest: { maximumFileSizeToCacheInBytes: 3 * 1024 * 1024 },
       includeAssets: ['favicon.svg', 'apple-touch-icon-v3.png'],
       manifest: {
-        name: 'Maushaltsplaner',
-        short_name: 'Maushaltsplaner',
+        name: 'Maushalt',
+        short_name: 'Maushalt',
         description: 'Einkaufsliste, Rezepte, Aufgaben und Kosten für euren Haushalt',
         lang: 'de',
         // Android nimmt die Farbe der unteren Systemleiste fest aus dieser Angabe (nicht änderbar zur Laufzeit).

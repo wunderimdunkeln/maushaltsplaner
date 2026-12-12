@@ -21,7 +21,7 @@ self.addEventListener('push', (event) => {
     data = { body: event.data?.text() ?? '' }
   }
   event.waitUntil(
-    self.registration.showNotification(data.title ?? 'Maushaltsplaner', {
+    self.registration.showNotification(data.title ?? 'Maushalt', {
       body: data.body ?? '',
       icon: '/icon-192-v3.png',
       badge: '/badge-96.png',
