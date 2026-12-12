@@ -17,6 +17,7 @@ import { db } from '../firebase'
 import { noteAdded, noteChecked, noteRemoved } from '../notifications'
 import { useSession } from '../session'
 import { CATEGORIES, categoryOf, guessCategory, normalize, type CategoryId } from './categories'
+import ShopChips from './ShopChips'
 import { DEFAULT_SHOP, forgetCheck, homeShop, itemKey, learnCheck, movedValue, routeValue, sortShops, type Shop } from './route'
 
 type Item = {
@@ -183,16 +184,23 @@ export default function ShoppingList() {
     return setDoc(doc(shopsCol, target.id), { name: target.name, count: { [key]: max + 1 } }, { merge: true })
   }
 
-  /** Laden in der Einkaufstour eine Stelle nach vorne (-1) oder hinten (+1) schieben. */
-  async function moveShop(dir: -1 | 1) {
-    const list = [...shopList]
-    const i = list.findIndex((s) => s.id === shop.id)
-    const j = i + dir
-    if (j < 0 || j >= list.length) return
-    ;[list[i], list[j]] = [list[j], list[i]]
+  async function reorderShops(ids: string[]) {
     const batch = writeBatch(db)
-    list.forEach((s, order) => batch.set(doc(shopsCol, s.id), { name: s.name, order }, { merge: true }))
+    ids.forEach((id, order) => {
+      const s = shopList.find((x) => x.id === id)
+      if (s) batch.set(doc(shopsCol, id), { name: s.name, order }, { merge: true })
+    })
     await batch.commit()
+  }
+
+  /** Laden in der Einkaufstour eine Stelle nach vorne (-1) oder hinten (+1) schieben. */
+  function moveShop(dir: -1 | 1) {
+    const ids = shopList.map((s) => s.id)
+    const i = ids.indexOf(shop.id)
+    const j = i + dir
+    if (j < 0 || j >= ids.length) return
+    ;[ids[i], ids[j]] = [ids[j], ids[i]]
+    return reorderShops(ids)
   }
 
   function chooseShop(id: string) {
@@ -382,17 +390,7 @@ export default function ShoppingList() {
       {mode === 'route' && (
         <div className="shop-bar">
           <span className="menu-label">Ich bin bei:</span>
-          <div className="chips scroll">
-            {shopList.map((s) => (
-              <button key={s.id} className={s.id === shop.id ? 'chip shop active' : 'chip shop'} onClick={() => chooseShop(s.id)}>
-                {s.name}
-                {s.id === shop.id ? ' ▾' : ''}
-              </button>
-            ))}
-            <button className="chip shop add" onClick={addShop} aria-label="Laden hinzufügen">
-              ＋ Laden
-            </button>
-          </div>
+          <ShopChips shops={shopList} activeId={shop.id} onChoose={chooseShop} onReorder={reorderShops} onAdd={addShop} />
         </div>
       )}
       {shopMenu && mode === 'route' && (
