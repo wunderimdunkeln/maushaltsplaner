@@ -4,8 +4,6 @@ import {
   deleteDoc,
   doc,
   onSnapshot,
-  orderBy,
-  query,
   serverTimestamp,
   updateDoc,
   writeBatch,
@@ -14,6 +12,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { db } from '../firebase'
 import { useMembers } from '../members'
 import { useSession } from '../session'
+import { ESTIMATE, millis } from '../sorting'
 import './costs.css'
 import ExpenseForm, { type ExpenseDraft } from './ExpenseForm'
 import {
@@ -59,14 +58,15 @@ export default function Costs() {
 
   useEffect(
     () =>
-      onSnapshot(query(collection(db, 'households', hid, 'expenses'), orderBy('date', 'desc')), (snap) =>
+      onSnapshot(collection(db, 'households', hid, 'expenses'), (snap) =>
         setExpenses(
-          snap.docs.map((d) => {
-            const data = d.data()
-            return { id: d.id, ...data, _created: data.createdAt?.toMillis?.() ?? Date.now() } as Expense & {
-              _created: number
-            }
-          }).sort((a, b) => (a.date === b.date ? b._created - a._created : 0)),
+          snap.docs
+            .map((d) => {
+              const data = d.data(ESTIMATE)
+              return { id: d.id, ...data, _created: millis(data.createdAt) } as Expense & { _created: number }
+            })
+            // Neueste zuerst: nach Datum, am selben Tag nach Erfassungszeit
+            .sort((a, b) => (a.date === b.date ? b._created - a._created : a.date < b.date ? 1 : -1)),
         ),
       ),
     [hid],
@@ -74,8 +74,12 @@ export default function Costs() {
 
   useEffect(
     () =>
-      onSnapshot(query(collection(db, 'households', hid, 'expenseGroups'), orderBy('createdAt')), (snap) =>
-        setGroups(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as ExpenseGroup)),
+      onSnapshot(collection(db, 'households', hid, 'expenseGroups'), (snap) =>
+        setGroups(
+          snap.docs
+            .map((d) => ({ id: d.id, ...d.data(ESTIMATE) }) as ExpenseGroup & { createdAt?: unknown })
+            .sort((a, b) => millis(a.createdAt) - millis(b.createdAt)),
+        ),
       ),
     [hid],
   )

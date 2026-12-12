@@ -1,0 +1,4 @@
+Schnellerer Datenabgleich: Einkaufsliste, Rezepte und Kosten werden nur noch einmal statt doppelt geladen
+Weniger Speicherverbrauch auf dem Handy: Die Zähler an den Tabs merken sich nur noch kurze Prüfwerte statt ganzer Rezeptfotos
+Rezeptbilder in der Übersicht werden im Hintergrund aufgebaut, das Scrollen ruckelt weniger
+Rezepte sind jetzt richtig alphabetisch sortiert (Umlaute und Kleinschreibung an der richtigen Stelle)
