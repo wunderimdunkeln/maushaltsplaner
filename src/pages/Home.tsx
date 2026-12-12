@@ -284,6 +284,12 @@ export default function Home() {
   const [tab, setTabState] = useState<TabId>(sharedUrl || sharedText ? 'recipes' : readTabFromHash())
   // Aktuellen Tab in der Adresse merken (#rezepte usw.), damit Neuladen auf derselben Seite landet
   const [visited, setVisited] = useState(() => new Set<TabId>([tab]))
+  // Tippen auf eine Benachrichtigung ändert nur die Adresse (#rezepte usw.): Tab nachziehen
+  useEffect(() => {
+    const onHash = () => setTabState(readTabFromHash())
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [])
   const setTab = (t: TabId) => {
     setTabState(t)
     setVisited((v) => (v.has(t) ? v : new Set(v).add(t)))

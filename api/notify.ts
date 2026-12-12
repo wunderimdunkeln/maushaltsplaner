@@ -97,11 +97,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     await loadAdmin()
     const uid = await verifyUser(req.headers.authorization)
 
-    const { householdId, added = [], checked = [], costs = [], test = false } = req.body as {
+    const { householdId, added = [], checked = [], costs = [], recipes = [], tasks = [], test = false } = req.body as {
       householdId: string
       added?: string[]
       checked?: string[]
       costs?: CostEvent[]
+      recipes?: string[]
+      tasks?: string[]
       test?: boolean
     }
     const db = getFirestore()
@@ -126,7 +128,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const addedNames = clean(added)
     const checkedNames = clean(checked)
     const costEvents = Array.isArray(costs) ? costs : []
-    if (!householdId || (addedNames.length === 0 && checkedNames.length === 0 && costEvents.length === 0))
+    const recipeNames = Array.isArray(recipes) ? clean(recipes) : []
+    const taskNames = Array.isArray(tasks) ? clean(tasks) : []
+    if (
+      !householdId ||
+      addedNames.length + checkedNames.length + costEvents.length + recipeNames.length + taskNames.length === 0
+    )
       return res.status(204).end()
 
     const household = await db.doc(`households/${householdId}`).get()
@@ -140,9 +147,32 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     let body: string
     let url = '/'
     const costsMsg = costsMessage(who, costEvents)
+    const shoppingChanged = addedNames.length + checkedNames.length > 0
+    const kinds = [shoppingChanged, recipeNames.length > 0, taskNames.length > 0].filter(Boolean).length
     if (costsMsg) {
       ;({ title, body } = costsMsg)
       url = '/#kosten'
+    } else if (kinds > 1) {
+      // Mehrere Bereiche auf einmal: eine Nachricht mit je einer Zeile
+      title = `${who} hat einiges eingetragen`
+      body = [
+        addedNames.length ? `Einkauf neu: ${list(addedNames)}` : '',
+        checkedNames.length ? `Abgehakt: ${list(checkedNames)}` : '',
+        recipeNames.length ? `Rezepte: ${list(recipeNames)}` : '',
+        taskNames.length ? `Aufgaben: ${list(taskNames)}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n')
+    } else if (recipeNames.length) {
+      title =
+        recipeNames.length === 1 ? `${who} hat ein neues Rezept angelegt` : `${who} hat ${recipeNames.length} neue Rezepte angelegt`
+      body = list(recipeNames)
+      url = '/#rezepte'
+    } else if (taskNames.length) {
+      title =
+        taskNames.length === 1 ? `${who} hat eine neue Aufgabe angelegt` : `${who} hat ${taskNames.length} neue Aufgaben angelegt`
+      body = list(taskNames)
+      url = '/#aufgaben'
     } else if (addedNames.length && checkedNames.length) {
       title = `${who} hat die Einkaufsliste aktualisiert`
       body = `Neu: ${list(addedNames)}\nAbgehakt: ${list(checkedNames)}`
