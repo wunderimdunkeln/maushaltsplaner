@@ -1,3 +1,4 @@
+import Icon from '../components/Icon'
 import {
   collection,
   deleteDoc,
@@ -385,7 +386,7 @@ export default function ShoppingList() {
           className="name"
           onClick={() => !item.checked && setEditing(editing === item.id ? null : item.id)}
         >
-          {showIcon && <span className="cat-icon">{categoryOf(item.category).icon}</span>}
+          {showIcon && <span className="cat-icon"><Icon e={categoryOf(item.category).icon} /></span>}
           <span className="label">
             {item.qty && <span className="qty">{item.qty}</span>}
             {item.name}
@@ -463,12 +464,12 @@ export default function ShoppingList() {
                 className={c.id === item.category ? 'chip active' : 'chip'}
                 onClick={() => changeCategory(item, c.id)}
               >
-                {c.icon} {c.label}
+                <Icon e={c.icon} /> {c.label}
               </button>
             ))}
             </div>
             <button className="link small danger-btn" onClick={() => remove(item)}>
-              🗑️ Von der Liste entfernen
+              <Icon e="🗑" /> Von der Liste entfernen
             </button>
           </div>
         )}
@@ -494,7 +495,7 @@ export default function ShoppingList() {
         <div className="chips">
           {suggestions.map((s) => (
             <button key={s.id} className="chip" onClick={() => add(s.name, s.category)}>
-              {categoryOf(s.category).icon} {s.name}
+              <Icon e={categoryOf(s.category).icon} /> {s.name}
             </button>
           ))}
         </div>
@@ -503,10 +504,10 @@ export default function ShoppingList() {
 
       <div className="segmented compact" role="tablist" aria-label="Sortierung">
         <button className={mode === 'route' ? 'active' : ''} onClick={() => mode !== 'route' && chooseShop(shop.id)}>
-          🛒 Nach Laufweg
+          <Icon e="🛒" /> Nach Laufweg
         </button>
         <button className={mode === 'category' ? 'active' : ''} onClick={chooseCategories}>
-          🗂️ Nach Kategorie
+          <Icon e="🗂" /> Nach Kategorie
         </button>
       </div>
       {mode === 'route' && (
@@ -528,27 +529,27 @@ export default function ShoppingList() {
             </>
           )}
           <button className="chip" onClick={renameShop}>
-            ✏️ Umbenennen
+            <Icon e="✏" /> Umbenennen
           </button>
           <button className="chip" onClick={resetShop}>
-            🔄 Reihenfolge vergessen
+            <Icon e="🔄" /> Reihenfolge vergessen
           </button>
           {shops.some((s) => s.id === shop.id) && (
             <button className="chip danger" onClick={deleteShop}>
-              🗑️ Laden löschen
+              <Icon e="🗑" /> Laden löschen
             </button>
           )}
         </div>
       )}
 
-      {open.length === 0 && <p className="muted placeholder">Die Liste ist leer. 🎉</p>}
+      {open.length === 0 && <p className="muted placeholder">Die Liste ist leer. <Icon e="🎉" /></p>}
 
       {mode === 'route' && open.length > 0 && (
         <ul className="list card">
           {tour.map((g, gi) => [
             tour.length > 1 && (
               <li key={`shop-${g.shop.id}`} className={gi === 0 ? 'shop-divider first' : 'shop-divider'}>
-                🛒 {g.shop.name}
+                <Icon e="🛒" /> {g.shop.name}
               </li>
             ),
             ...g.rows.map((r) => renderRow(r.item, true)),
@@ -559,7 +560,7 @@ export default function ShoppingList() {
       {mode === 'category' && groups.map((g) => (
         <section key={g.id}>
           <h3 className="group-title">
-            {g.icon} {g.label}
+            <Icon e={g.icon} /> {g.label}
           </h3>
           <ul className="list card">
             {g.items.map((i) => renderRow(i))}

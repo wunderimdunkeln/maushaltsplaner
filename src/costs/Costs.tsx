@@ -1,3 +1,4 @@
+import Icon from '../components/Icon'
 import {
   addDoc,
   collection,
@@ -328,7 +329,7 @@ export default function Costs() {
           ‹ Alle Gruppen
         </button>
         <h2 className="group-nav-title">
-          {group.icon} {group.name}
+          <Icon e={group.icon} /> {group.name}
         </h2>
         <button className="icon-btn" aria-label="Gruppe bearbeiten" onClick={() => setView({ type: 'group-edit' })}>
           ⋯
@@ -336,7 +337,7 @@ export default function Costs() {
       </div>
       <section className="card stack balance-card">
         {transfers.length === 0 ? (
-          <p className="balance-text">Alles ausgeglichen 🎉</p>
+          <p className="balance-text">Alles ausgeglichen <Icon e="🎉" /></p>
         ) : (
           transfers.map((t) => (
             <div key={`${t.from}-${t.to}`} className="stack">
@@ -379,7 +380,7 @@ export default function Costs() {
                 const to = Object.keys(e.shares)[0]
                 return (
                   <li key={e.id} className="item expense settlement">
-                    <span className="exp-icon">🤝</span>
+                    <span className="exp-icon"><Icon e="🤝" /></span>
                     <span className="exp-main">
                       <span>
                         {who(e.paidBy)} {e.paidBy === me ? 'hast' : 'hat'} {to === me ? 'dir' : nameOf(to)}{' '}
@@ -395,7 +396,7 @@ export default function Costs() {
               const mine = e.paidBy === me ? e.amount - myShare : -myShare
               return (
                 <li key={e.id} className="item expense" onClick={() => setView({ type: 'edit', expense: e })}>
-                  <span className="exp-icon">{categoryOf(e.category).icon}</span>
+                  <span className="exp-icon"><Icon e={categoryOf(e.category).icon} /></span>
                   <span className="exp-main">
                     <span>{e.title}</span>
                     <span className="muted small">

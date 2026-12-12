@@ -1,3 +1,4 @@
+import Icon from '../components/Icon'
 import { useState } from 'react'
 import type { RecipeDraft } from './types'
 
@@ -50,7 +51,7 @@ export default function BulkImport({ drafts, existingTitles, onImport, onDone }:
           <li key={i}>
             <label>
               <input type="checkbox" checked={selected.has(i)} onChange={() => toggle(i)} />
-              {d.imageUrl ? <img src={d.imageUrl} alt="" referrerPolicy="no-referrer" /> : <span className="noimg">🍲</span>}
+              {d.imageUrl ? <img src={d.imageUrl} alt="" referrerPolicy="no-referrer" /> : <span className="noimg"><Icon e="🍲" /></span>}
               <span>
                 {d.title}
                 {existing.has(norm(d.title)) && <span className="muted small"> · schon vorhanden</span>}

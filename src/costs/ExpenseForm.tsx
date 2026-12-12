@@ -1,3 +1,4 @@
+import Icon from '../components/Icon'
 import { useMemo, useState, type FormEvent } from 'react'
 import { SaveStatus, useAutoSave } from '../components/autosave'
 import {
@@ -143,7 +144,7 @@ export default function ExpenseForm({ members, me, nameOf, initial, onSave, onAu
             className={c.id === shownCategory ? 'chip active' : 'chip'}
             onClick={() => setCategory(c.id)}
           >
-            {c.icon} {c.label}
+            <Icon e={c.icon} /> {c.label}
           </button>
         ))}
       </div>
