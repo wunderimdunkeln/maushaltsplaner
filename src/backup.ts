@@ -27,7 +27,7 @@ function plain(value: unknown): unknown {
 export async function downloadBackup(hid: string): Promise<string> {
   const household = await getDoc(doc(db, 'households', hid))
   const data: Record<string, unknown> = {
-    app: 'Maushaltsplaner',
+    app: 'Maushalt',
     version: 1,
     exportedAt: new Date().toISOString(),
     household: { id: hid, ...(plain(household.data()) as object) },
@@ -40,13 +40,13 @@ export async function downloadBackup(hid: string): Promise<string> {
   }
 
   const date = new Date().toISOString().slice(0, 10)
-  const file = new File([JSON.stringify(data, null, 2)], `maushaltsplaner-sicherung-${date}.json`, { type: 'application/json' })
+  const file = new File([JSON.stringify(data, null, 2)], `maushalt-sicherung-${date}.json`, { type: 'application/json' })
 
   // Handy: Teilen-Menü (z. B. „In Dateien sichern“), sonst normaler Download
   const isMobile = /iphone|ipad|android/i.test(navigator.userAgent)
   if (isMobile && navigator.canShare?.({ files: [file] })) {
     try {
-      await navigator.share({ files: [file], title: 'Maushaltsplaner-Sicherung' })
+      await navigator.share({ files: [file], title: 'Maushalt-Sicherung' })
       return `${count} Einträge gesichert.`
     } catch (e) {
       if ((e as Error).name === 'AbortError') return 'Abgebrochen.'
