@@ -132,6 +132,7 @@ export default function Recipes({ sharedUrl, sharedText, onSharedHandled }: Prop
             setHint('')
             setView({ mode: 'view', id })
           }}
+          onAutoSave={view.id ? async (draft) => void (await saveRecipe(hid, draft, view.id)) : undefined}
           onDelete={
             view.id
               ? async () => {

@@ -12,7 +12,7 @@ import {
   updateDoc,
   writeBatch,
 } from 'firebase/firestore'
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { db } from '../firebase'
 import { noteAdded, noteChecked, noteRemoved } from '../notifications'
 import { useSession } from '../session'
@@ -52,6 +52,8 @@ export default function ShoppingList() {
   const [shopId, setShopId] = useState(() => localStorage.getItem(`mhp-shop-${hid}`) ?? DEFAULT_SHOP.id)
   const [mode, setMode] = useState<SortMode>(() => (localStorage.getItem('mhp-sort') === 'category' ? 'category' : 'route'))
   const [shopMenu, setShopMenu] = useState(false)
+  const quickForm = useRef<HTMLFormElement>(null)
+  const quickSent = useRef('')
 
   const itemsCol = collection(db, 'households', hid, 'shoppingItems')
   const historyCol = collection(db, 'households', hid, 'itemHistory')
@@ -293,6 +295,38 @@ export default function ShoppingList() {
     await updateDoc(doc(itemsCol, item.id), { qty })
   }
 
+  // Schnellbearbeitung: sofort speichern; Enter oder Tippen daneben schließt sie
+  async function saveQuick(item: Item, close: boolean) {
+    const f = quickForm.current?.elements
+    if (close) setQuick(null)
+    if (!f) return
+    const qty = (f.namedItem('qty') as HTMLInputElement).value
+    const name = (f.namedItem('itemName') as HTMLInputElement).value
+    const key = `${qty}|${name}`
+    if (key === quickSent.current) return
+    quickSent.current = key
+    await changeQty(item, qty)
+    await rename(item, name)
+  }
+  const saveQuickRef = useRef(saveQuick)
+  const itemsRef = useRef(items)
+  useLayoutEffect(() => {
+    saveQuickRef.current = saveQuick
+    itemsRef.current = items
+  })
+  useEffect(() => {
+    if (!quick) return
+    const item = items.find((i) => i.id === quick)
+    quickSent.current = item ? `${item.qty ?? ''}|${item.name}` : ''
+    const onDown = (e: PointerEvent) => {
+      const current = itemsRef.current.find((i) => i.id === quick)
+      if (current && !quickForm.current?.contains(e.target as Node)) void saveQuickRef.current(current, true)
+    }
+    window.addEventListener('pointerdown', onDown, true)
+    return () => window.removeEventListener('pointerdown', onDown, true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quick])
+
   async function changeCategory(item: Item, category: CategoryId) {
     setEditing(null)
     await updateDoc(doc(itemsCol, item.id), { category })
@@ -323,25 +357,23 @@ export default function ShoppingList() {
         </button>
         {quick === item.id ? (
           <form
+            ref={quickForm}
             className="quick-edit"
-            onSubmit={async (e) => {
+            onSubmit={(e) => {
               e.preventDefault()
-              const f = e.currentTarget.elements
-              const qty = (f.namedItem('qty') as HTMLInputElement).value
-              const name = (f.namedItem('itemName') as HTMLInputElement).value
-              setQuick(null)
-              await changeQty(item, qty)
-              await rename(item, name)
+              void saveQuick(item, true)
             }}
           >
-            <input name="qty" defaultValue={item.qty ?? ''} placeholder="Menge" autoComplete="off" />
-            <input name="itemName" defaultValue={item.name} placeholder="Artikel" autoComplete="off" enterKeyHint="done" autoFocus />
-            <button className="primary" aria-label="Speichern">
-              ✓
-            </button>
-            <button type="button" className="icon-btn" aria-label="Abbrechen" onClick={() => setQuick(null)}>
-              ✕
-            </button>
+            <input name="qty" defaultValue={item.qty ?? ''} placeholder="Menge" autoComplete="off" onBlur={() => saveQuick(item, false)} />
+            <input
+              name="itemName"
+              defaultValue={item.name}
+              placeholder="Artikel"
+              autoComplete="off"
+              enterKeyHint="done"
+              autoFocus
+              onBlur={() => saveQuick(item, false)}
+            />
           </form>
         ) : (
         <span

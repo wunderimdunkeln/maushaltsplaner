@@ -1,5 +1,6 @@
 import { addDoc, collection, deleteDoc, doc, onSnapshot, query, serverTimestamp, updateDoc, where, writeBatch } from 'firebase/firestore'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { SaveStatus, useAutoSave } from '../components/autosave'
 import { auth, db } from '../firebase'
 import { useMembers } from '../members'
 import { parseIcs, type IcsEvent } from './ics'
@@ -104,7 +105,14 @@ export default function Reminders() {
   }
 
   if (view.type === 'form') {
-    return <ReminderForm initial={view.reminder} onCancel={() => setView({ type: 'list' })} onSave={save} />
+    return (
+      <ReminderForm
+        initial={view.reminder}
+        onCancel={() => setView({ type: 'list' })}
+        onSave={save}
+        onAutoSave={(title, date, time, id) => updateDoc(doc(col, id), { title, date, time, fireAt: fireAtOf(date, time), pending: members, done: false })}
+      />
+    )
   }
   if (view.type === 'import') {
     return (
@@ -192,10 +200,12 @@ export default function Reminders() {
 function ReminderForm({
   initial,
   onSave,
+  onAutoSave,
   onCancel,
 }: {
   initial?: Reminder
   onSave: (title: string, date: string, time: string, id?: string) => Promise<void>
+  onAutoSave: (title: string, date: string, time: string, id: string) => Promise<void>
   onCancel: () => void
 }) {
   const def = nextFullHour()
@@ -204,13 +214,22 @@ function ReminderForm({
   const [time, setTime] = useState(initial?.time ?? def.time)
   const [busy, setBusy] = useState(false)
   const past = fireAtOf(date, time) < Date.now()
+  // Beim Bearbeiten direkt speichern
+  const { state: saveState } = useAutoSave(
+    initial && title.trim() && date && time ? { title: title.trim(), date, time } : null,
+    initial ? (v) => onAutoSave(v.title, v.date, v.time, initial.id) : undefined,
+  )
 
   async function submit(e: FormEvent) {
     e.preventDefault()
+    if (initial) {
+      ;(document.activeElement as HTMLElement | null)?.blur()
+      return
+    }
     if (!title.trim() || busy) return
     setBusy(true)
     try {
-      await onSave(title.trim(), date, time, initial?.id)
+      await onSave(title.trim(), date, time)
     } finally {
       setBusy(false)
     }
@@ -232,14 +251,23 @@ function ReminderForm({
       </div>
       {past && <p className="small owe">Dieser Zeitpunkt liegt in der Vergangenheit, die Erinnerung kommt dann sofort.</p>}
       <p className="muted small">Alle im Haushalt bekommen zu dieser Zeit eine Benachrichtigung.</p>
-      <div className="form-actions">
-        <button type="button" onClick={onCancel}>
-          Abbrechen
-        </button>
-        <button className="primary" disabled={!title.trim() || busy}>
-          Speichern
-        </button>
-      </div>
+      {initial ? (
+        <>
+          <SaveStatus state={saveState} invalid={title.trim() ? undefined : 'Ohne Titel wird nicht gespeichert'} />
+          <button type="button" className="primary" onClick={onCancel}>
+            Fertig
+          </button>
+        </>
+      ) : (
+        <div className="form-actions">
+          <button type="button" onClick={onCancel}>
+            Abbrechen
+          </button>
+          <button className="primary" disabled={!title.trim() || busy}>
+            Anlegen
+          </button>
+        </div>
+      )}
     </form>
   )
 }

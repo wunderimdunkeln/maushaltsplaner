@@ -1,18 +1,21 @@
 import { useRef, useState } from 'react'
 import { shrinkImage } from './images'
+import { SaveStatus, useAutoSave } from '../components/autosave'
 import { DEFAULT_CATEGORIES, type RecipeDraft } from './types'
 
 type Props = {
   initial: RecipeDraft
   allCategories: string[]
   onSave: (draft: RecipeDraft) => Promise<void>
+  /** Bei bestehenden Rezepten: jede Änderung direkt speichern */
+  onAutoSave?: (draft: RecipeDraft) => Promise<void>
   onCancel: () => void
   onDelete?: () => void
 }
 
 const toLines = (text: string) => text.split('\n').map((l) => l.trim()).filter(Boolean)
 
-export default function RecipeEditor({ initial, allCategories, onSave, onCancel, onDelete }: Props) {
+export default function RecipeEditor({ initial, allCategories, onSave, onAutoSave, onCancel, onDelete }: Props) {
   const [d, setD] = useState(initial)
   const [ingredients, setIngredients] = useState(initial.ingredients.join('\n'))
   const [steps, setSteps] = useState(initial.steps.join('\n'))
@@ -42,10 +45,13 @@ export default function RecipeEditor({ initial, allCategories, onSave, onCancel,
     }
   }
 
+  const finalDraft = (): RecipeDraft => ({ ...d, title: d.title.trim(), ingredients: toLines(ingredients), steps: toLines(steps) })
+  const { state: saveState } = useAutoSave(onAutoSave && d.title.trim() && !photoBusy ? finalDraft() : null, onAutoSave)
+
   async function save() {
     setBusy(true)
     try {
-      await onSave({ ...d, title: d.title.trim(), ingredients: toLines(ingredients), steps: toLines(steps) })
+      await onSave(finalDraft())
     } finally {
       setBusy(false)
     }
@@ -123,10 +129,21 @@ export default function RecipeEditor({ initial, allCategories, onSave, onCancel,
         <textarea rows={3} value={d.notes} onChange={(e) => set('notes', e.target.value)} />
       </label>
 
-      <button className="primary" disabled={busy || !d.title.trim()} onClick={save}>
-        Speichern
-      </button>
-      <button onClick={onCancel}>Abbrechen</button>
+      {onAutoSave ? (
+        <>
+          <SaveStatus state={saveState} invalid={d.title.trim() ? undefined : 'Ohne Titel wird nicht gespeichert'} />
+          <button className="primary" onClick={onCancel}>
+            Fertig
+          </button>
+        </>
+      ) : (
+        <>
+          <button className="primary" disabled={busy || !d.title.trim()} onClick={save}>
+            Speichern
+          </button>
+          <button onClick={onCancel}>Abbrechen</button>
+        </>
+      )}
       {onDelete && (
         <button className="danger-btn" onClick={onDelete}>
           Rezept löschen

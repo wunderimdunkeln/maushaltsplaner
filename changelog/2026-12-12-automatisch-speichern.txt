@@ -1,0 +1,2 @@
+Änderungen an Aufgaben, Erinnerungen, Rezepten, Ausgaben und Gruppen werden direkt gespeichert, der Speichern-Knopf entfällt (stattdessen „Fertig“)
+Schnellbearbeitung per Wischen (Einkaufsliste und Aufgaben) speichert sofort; Enter oder Tippen daneben schließt sie

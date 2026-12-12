@@ -1,4 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react'
+import { SaveStatus, useAutoSave } from '../components/autosave'
 import {
   CATEGORIES,
   amountToInput,
@@ -22,11 +23,13 @@ type Props = {
   nameOf: (uid: string) => string
   initial?: Expense
   onSave: (draft: ExpenseDraft) => Promise<void>
+  /** Beim Bearbeiten: jede Änderung direkt speichern */
+  onAutoSave?: (draft: ExpenseDraft) => Promise<void>
   onDelete?: () => Promise<void>
   onCancel: () => void
 }
 
-export default function ExpenseForm({ members, me, nameOf, initial, onSave, onDelete, onCancel }: Props) {
+export default function ExpenseForm({ members, me, nameOf, initial, onSave, onAutoSave, onDelete, onCancel }: Props) {
   const [amountText, setAmountText] = useState(initial ? amountToInput(initial.amount) : '')
   const [title, setTitle] = useState(initial?.title ?? '')
   const [category, setCategory] = useState<CategoryId | null>((initial?.category as CategoryId) ?? null)
@@ -83,22 +86,33 @@ export default function ExpenseForm({ members, me, nameOf, initial, onSave, onDe
     return { shares: s, problem: '' }
   }, [amount, mode, involved, percents, exact, members, nameOf])
 
+  const draft: ExpenseDraft | null =
+    problem || !amount || !title.trim()
+      ? null
+      : {
+          kind: 'expense',
+          title: title.trim(),
+          amount,
+          paidBy,
+          shares,
+          splitMode: mode,
+          category: shownCategory,
+          date,
+          createdBy: initial?.createdBy ?? me,
+        }
+  const auto = !!initial && !!onAutoSave
+  const { state: saveState } = useAutoSave(auto ? draft : null, onAutoSave)
+
   async function submit(e: FormEvent) {
     e.preventDefault()
-    if (problem || !amount || !title.trim()) return
+    if (auto) {
+      ;(document.activeElement as HTMLElement | null)?.blur()
+      return
+    }
+    if (!draft) return
     setBusy(true)
     try {
-      await onSave({
-        kind: 'expense',
-        title: title.trim(),
-        amount,
-        paidBy,
-        shares,
-        splitMode: mode,
-        category: shownCategory,
-        date,
-        createdBy: initial?.createdBy ?? me,
-      })
+      await onSave(draft)
     } finally {
       setBusy(false)
     }
@@ -233,14 +247,23 @@ export default function ExpenseForm({ members, me, nameOf, initial, onSave, onDe
       <label className="field-label">Datum</label>
       <input type="date" value={date} max="2100-12-31" onChange={(e) => setDate(e.target.value || today())} />
 
-      <div className="form-actions">
-        <button type="button" onClick={onCancel}>
-          Abbrechen
-        </button>
-        <button className="primary" disabled={busy || !!problem || !title.trim()}>
-          Speichern
-        </button>
-      </div>
+      {auto ? (
+        <>
+          <SaveStatus state={saveState} invalid={draft ? undefined : 'Noch nicht gespeichert – bitte Angaben vervollständigen'} />
+          <button type="button" className="primary" onClick={onCancel}>
+            Fertig
+          </button>
+        </>
+      ) : (
+        <div className="form-actions">
+          <button type="button" onClick={onCancel}>
+            Abbrechen
+          </button>
+          <button className="primary" disabled={busy || !!problem || !title.trim()}>
+            Hinzufügen
+          </button>
+        </div>
+      )}
       {onDelete &&
         (confirmDelete ? (
           <button type="button" className="danger-btn" onClick={onDelete}>

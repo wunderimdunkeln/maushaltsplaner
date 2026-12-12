@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { SaveStatus, useAutoSave } from '../components/autosave'
 import { GROUP_ICONS, type ExpenseGroup } from './money'
 
 type Props = {
@@ -9,6 +10,8 @@ type Props = {
   /** Gruppen, in die die Einträge beim Löschen verschoben werden können */
   moveTargets?: ExpenseGroup[]
   onSave: (name: string, icon: string, makeDefault: boolean) => Promise<void>
+  /** Beim Bearbeiten: jede Änderung direkt speichern */
+  onAutoSave?: (name: string, icon: string, makeDefault: boolean) => Promise<void>
   onDelete?: (moveTo: string | null) => Promise<void>
   onCancel: () => void
 }
@@ -19,6 +22,7 @@ export default function GroupForm({
   entryCount = 0,
   moveTargets = [],
   onSave,
+  onAutoSave,
   onDelete,
   onCancel,
 }: Props) {
@@ -29,8 +33,18 @@ export default function GroupForm({
   const [sure, setSure] = useState(false)
   const [moveTo, setMoveTo] = useState(moveTargets[0]?.id ?? '')
 
+  const auto = !!initial && !!onAutoSave
+  const { state: saveState } = useAutoSave(
+    auto && name.trim() ? { name: name.trim(), icon, makeDefault } : null,
+    onAutoSave && ((v) => onAutoSave(v.name, v.icon, v.makeDefault)),
+  )
+
   async function submit(e: FormEvent) {
     e.preventDefault()
+    if (auto) {
+      ;(document.activeElement as HTMLElement | null)?.blur()
+      return
+    }
     if (!name.trim()) return
     setBusy(true)
     try {
@@ -68,14 +82,23 @@ export default function GroupForm({
         <input type="checkbox" checked={makeDefault} onChange={(e) => setMakeDefault(e.target.checked)} />
         <span className="split-name">Standardgruppe (öffnet sich direkt im Kosten-Tab)</span>
       </label>
-      <div className="form-actions">
-        <button type="button" onClick={onCancel}>
-          Abbrechen
-        </button>
-        <button className="primary" disabled={busy || !name.trim()}>
-          {initial ? 'Speichern' : 'Anlegen'}
-        </button>
-      </div>
+      {auto ? (
+        <>
+          <SaveStatus state={saveState} invalid={name.trim() ? undefined : 'Ohne Namen wird nicht gespeichert'} />
+          <button type="button" className="primary" onClick={onCancel}>
+            Fertig
+          </button>
+        </>
+      ) : (
+        <div className="form-actions">
+          <button type="button" onClick={onCancel}>
+            Abbrechen
+          </button>
+          <button className="primary" disabled={busy || !name.trim()}>
+            Anlegen
+          </button>
+        </div>
+      )}
       {onDelete &&
         (!canDelete ? (
           <p className="muted small">Das ist die einzige Gruppe mit Einträgen. Lege zuerst eine andere Gruppe an.</p>
