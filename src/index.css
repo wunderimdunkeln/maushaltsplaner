@@ -131,6 +131,8 @@ button.link { border: none; background: none; color: var(--green); }
 .shop-bar .chips { flex: 1; min-width: 0; }
 .chip.shop { border-radius: 8px; }
 .chip.shop.add { border-style: dashed; }
+.shop-divider { padding: 0.35rem 0.75rem; font-size: 0.75rem; font-weight: 700; color: var(--green); background: var(--bg); border-top: 2px solid var(--green); border-bottom: 1px solid var(--border); }
+.shop-divider.first { border-top: none; border-radius: 12px 12px 0 0; }
 .menu-label { font-size: 0.75rem; color: var(--muted); font-weight: 600; flex: none; }
 .item-menu { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 0.4rem; padding: 0.25rem 0 0.25rem 2.2rem; }
 .item .item-menu .chips { padding: 0; }

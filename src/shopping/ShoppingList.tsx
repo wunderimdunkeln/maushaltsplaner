@@ -17,7 +17,7 @@ import { db } from '../firebase'
 import { noteAdded, noteChecked, noteRemoved } from '../notifications'
 import { useSession } from '../session'
 import { CATEGORIES, categoryOf, guessCategory, normalize, type CategoryId } from './categories'
-import { DEFAULT_SHOP, forgetCheck, itemKey, learnCheck, movedValue, routeValue, type Shop } from './route'
+import { DEFAULT_SHOP, forgetCheck, homeShop, itemKey, learnCheck, movedValue, routeValue, sortShops, type Shop } from './route'
 
 type Item = {
   id: string
@@ -69,25 +69,30 @@ export default function ShoppingList() {
 
   useEffect(
     () =>
-      onSnapshot(query(collection(db, 'households', hid, 'shops'), orderBy('name')), (snap) =>
+      onSnapshot(collection(db, 'households', hid, 'shops'), (snap) =>
         setShops(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Shop)),
       ),
     [hid],
   )
 
-  const shopList = shops.length > 0 ? shops : [DEFAULT_SHOP]
+  const shopList = useMemo(() => (shops.length > 0 ? sortShops(shops) : [DEFAULT_SHOP]), [shops])
   const shop = shopList.find((s) => s.id === shopId) ?? shopList[0]
 
   const open = items.filter((i) => !i.checked)
   const done = items.filter((i) => i.checked)
-  // Offene Artikel in Laufweg-Reihenfolge des gewählten Ladens
-  const route = useMemo(
-    () =>
-      open
-        .map((i) => ({ item: i, value: routeValue(shop, itemKey(normalize(i.name)), i.category) }))
-        .sort((a, b) => a.value - b.value),
-    [open, shop],
-  )
+  // Einkaufstour: Jeder offene Artikel kommt zu dem Laden, in dem er meist gekauft wird
+  // (unbekannte zum ersten Laden), Läden in Tour-Reihenfolge, darin nach Laufweg sortiert.
+  const tour = useMemo(() => {
+    const byShop = new Map(shopList.map((s) => [s.id, [] as { item: Item; value: number }[]]))
+    for (const i of open) {
+      const key = itemKey(normalize(i.name))
+      const home = homeShop(shopList, key) ?? shopList[0]
+      byShop.get(home.id)!.push({ item: i, value: routeValue(home, key, i.category) })
+    }
+    return shopList
+      .map((s) => ({ shop: s, rows: byShop.get(s.id)!.sort((a, b) => a.value - b.value) }))
+      .filter((g) => g.rows.length > 0)
+  }, [open, shopList])
   const groups = useMemo(
     () =>
       CATEGORIES.map((c) => ({ ...c, items: open.filter((i) => categoryOf(i.category).id === c.id) })).filter(
@@ -139,8 +144,12 @@ export default function ShoppingList() {
     if (item.checked) forgetCheck(hid)
     else {
       // Abhak-Reihenfolge lernen, damit die Liste beim nächsten Einkauf im Laufweg steht
-      const learned = learnCheck(hid, shop, itemKey(normalize(item.name)), item.category, open.length)
-      if (learned) setDoc(doc(shopsCol, shop.id), { name: shop.name, ...learned }, { merge: true })
+      const key = itemKey(normalize(item.name))
+      // Position relativ zu den Artikeln, die in diesem Laden anstehen (nicht zur ganzen Tour)
+      const here = tour.find((g) => g.shop.id === shop.id)?.rows ?? []
+      const openHere = here.length + (here.some((r) => r.item.id === item.id) ? 0 : 1)
+      const learned = learnCheck(hid, shop, key, item.category, openHere)
+      setDoc(doc(shopsCol, shop.id), { name: shop.name, ...learned, count: { [key]: increment(1) } }, { merge: true })
     }
     return updateDoc(doc(itemsCol, item.id), { checked: !item.checked })
   }
@@ -152,14 +161,38 @@ export default function ShoppingList() {
   }
   useEffect(() => () => clearTimeout(undoTimer.current), [])
   function move(item: Item, dir: -1 | 1) {
-    const index = route.findIndex((r) => r.item.id === item.id)
+    const group = tour.find((g) => g.rows.some((r) => r.item.id === item.id))
+    if (!group) return
+    const index = group.rows.findIndex((r) => r.item.id === item.id)
     const value = movedValue(
-      route.map((r) => r.value),
+      group.rows.map((r) => r.value),
       index,
       dir,
     )
     if (value === null) return
-    return setDoc(doc(shopsCol, shop.id), { name: shop.name, pos: { [itemKey(normalize(item.name))]: value } }, { merge: true })
+    const s = group.shop
+    return setDoc(doc(shopsCol, s.id), { name: s.name, pos: { [itemKey(normalize(item.name))]: value } }, { merge: true })
+  }
+
+  /** Artikel fest einem Laden zuordnen: dort zählt er dann als am häufigsten gekauft. */
+  function buyAt(item: Item, target: Shop) {
+    setEditing(null)
+    const key = itemKey(normalize(item.name))
+    const max = Math.max(0, ...shopList.filter((s) => s.id !== target.id).map((s) => s.count?.[key] ?? 0))
+    if ((target.count?.[key] ?? 0) > max) return
+    return setDoc(doc(shopsCol, target.id), { name: target.name, count: { [key]: max + 1 } }, { merge: true })
+  }
+
+  /** Laden in der Einkaufstour eine Stelle nach vorne (-1) oder hinten (+1) schieben. */
+  async function moveShop(dir: -1 | 1) {
+    const list = [...shopList]
+    const i = list.findIndex((s) => s.id === shop.id)
+    const j = i + dir
+    if (j < 0 || j >= list.length) return
+    ;[list[i], list[j]] = [list[j], list[i]]
+    const batch = writeBatch(db)
+    list.forEach((s, order) => batch.set(doc(shopsCol, s.id), { name: s.name, order }, { merge: true }))
+    await batch.commit()
   }
 
   function chooseShop(id: string) {
@@ -185,7 +218,7 @@ export default function ShoppingList() {
     if (!name) return
     // Der erste Laden übernimmt, was bisher für den Standard-Laden gelernt wurde
     const ref = shops.length === 0 ? doc(shopsCol, DEFAULT_SHOP.id) : doc(shopsCol)
-    await setDoc(ref, { name }, { merge: true })
+    await setDoc(ref, { name, order: shops.length === 0 ? 0 : Math.max(...shopList.map((s, i) => s.order ?? i)) + 1 }, { merge: true })
     setShopMenu(false)
     setShopId(ref.id)
     setMode('route')
@@ -202,7 +235,7 @@ export default function ShoppingList() {
   async function resetShop() {
     setShopMenu(false)
     if (!confirm(`Gelernte Reihenfolge für „${shop.name}“ vergessen?`)) return
-    await setDoc(doc(shopsCol, shop.id), { name: shop.name, pos: {}, catPos: {} })
+    await setDoc(doc(shopsCol, shop.id), { name: shop.name, order: shop.order ?? null, pos: {}, catPos: {}, count: {} })
   }
 
   async function deleteShop() {
@@ -243,6 +276,8 @@ export default function ShoppingList() {
     await batch.commit()
   }
 
+  const homeShopOf = (item: Item) => homeShop(shopList, itemKey(normalize(item.name))) ?? shopList[0]
+
   function renderRow(item: Item, showIcon = false) {
     return (
       <li key={item.id} className={`item ${item.checked ? 'checked' : ''}`}>
@@ -267,10 +302,26 @@ export default function ShoppingList() {
           <div className="item-menu">
             {mode === 'route' && (
               <>
-                <div className="menu-label">Position in „{shop.name}“</div>
+                <div className="menu-label">Position im Laden</div>
                 <div className="move-btns">
                   <button onClick={() => move(item, -1)}>▲ Früher</button>
                   <button onClick={() => move(item, 1)}>▼ Später</button>
+                </div>
+              </>
+            )}
+            {mode === 'route' && shopList.length > 1 && (
+              <>
+                <div className="menu-label">Meist gekauft bei</div>
+                <div className="chips">
+                  {shopList.map((s) => (
+                    <button
+                      key={s.id}
+                      className={homeShopOf(item)?.id === s.id ? 'chip shop active' : 'chip shop'}
+                      onClick={() => buyAt(item, s)}
+                    >
+                      {s.name}
+                    </button>
+                  ))}
                 </div>
               </>
             )}
@@ -330,7 +381,7 @@ export default function ShoppingList() {
       </div>
       {mode === 'route' && (
         <div className="shop-bar">
-          <span className="menu-label">Supermarkt:</span>
+          <span className="menu-label">Ich bin bei:</span>
           <div className="chips scroll">
             {shopList.map((s) => (
               <button key={s.id} className={s.id === shop.id ? 'chip shop active' : 'chip shop'} onClick={() => chooseShop(s.id)}>
@@ -346,6 +397,16 @@ export default function ShoppingList() {
       )}
       {shopMenu && mode === 'route' && (
         <div className="chips">
+          {shopList.length > 1 && (
+            <>
+              <button className="chip" onClick={() => moveShop(-1)} disabled={shopList[0].id === shop.id}>
+                ◀ Früher in der Tour
+              </button>
+              <button className="chip" onClick={() => moveShop(1)} disabled={shopList[shopList.length - 1].id === shop.id}>
+                Später in der Tour ▶
+              </button>
+            </>
+          )}
           <button className="chip" onClick={renameShop}>
             ✏️ Umbenennen
           </button>
@@ -363,7 +424,16 @@ export default function ShoppingList() {
       {open.length === 0 && <p className="muted placeholder">Die Liste ist leer. 🎉</p>}
 
       {mode === 'route' && open.length > 0 && (
-        <ul className="list card">{route.map((r) => renderRow(r.item, true))}</ul>
+        <ul className="list card">
+          {tour.map((g, gi) => [
+            tour.length > 1 && (
+              <li key={`shop-${g.shop.id}`} className={gi === 0 ? 'shop-divider first' : 'shop-divider'}>
+                🛒 {g.shop.name}
+              </li>
+            ),
+            ...g.rows.map((r) => renderRow(r.item, true)),
+          ])}
+        </ul>
       )}
 
       {mode === 'category' && groups.map((g) => (
