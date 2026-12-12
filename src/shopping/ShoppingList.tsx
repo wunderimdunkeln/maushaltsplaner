@@ -497,7 +497,7 @@ export default function ShoppingList() {
                         if (l.id !== list.id) void updateDoc(doc(itemsCol, item.id), { list: l.id })
                       }}
                     >
-                      {l.icon} {l.name}
+                      <Icon e={l.icon} /> {l.name}
                     </button>
                   ))}
                 </div>

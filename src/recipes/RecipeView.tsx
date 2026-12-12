@@ -107,7 +107,7 @@ export default function RecipeView({ recipe, onEdit, initialFactor = 1 }: Props)
           aria-pressed={!!recipe.favorite}
           onClick={() => setFavorite(household!.id, recipe.id, !recipe.favorite).catch(() => {})}
         >
-          {recipe.favorite ? '❤️' : '🤍'}
+          <Icon e={recipe.favorite ? '❤️' : '🤍'} className={recipe.favorite ? 'filled' : ''} />
         </button>
       </div>
       {recipe.description && <p>{recipe.description}</p>}
@@ -115,7 +115,7 @@ export default function RecipeView({ recipe, onEdit, initialFactor = 1 }: Props)
       <div className="cook-row">
         {recipe.steps.length > 0 && (
           <button className="primary" onClick={() => setCooking(true)}>
-            👨‍🍳 Kochmodus
+            <Icon e="👨‍🍳" /> Kochmodus
           </button>
         )}
         <button disabled={cookedToday} onClick={cooked}>

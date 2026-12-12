@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import Icon from '../components/Icon'
 import { useSession } from '../session'
 import { addShoppingItems } from '../shopping/store'
 import { ingredientSuggestions, matchRecipes, norm } from './pantryMatch'
@@ -122,10 +123,10 @@ export default function WhatCanICook({ recipes, onOpen }: { recipes: Recipe[]; o
       {results.map(({ recipe: r, have: used, missing, missingLines }) => (
         <section key={r.id} className="card stack can-cook">
           <button className="can-cook-head" onClick={() => onOpen(r.id)}>
-            {r.imageUrl ? <img src={r.imageUrl} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <span className="noimg">🍲</span>}
+            {r.imageUrl ? <img src={r.imageUrl} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <span className="noimg"><Icon e="🍲" /></span>}
             <span>
               <span className="t">
-                {r.favorite ? '❤️ ' : ''}
+                {r.favorite && <><Icon e="❤️" className="filled" />{' '}</>}
                 {r.title}
               </span>
               <span className={missing.length === 0 ? 'small ok' : 'small muted'}>
@@ -144,7 +145,7 @@ export default function WhatCanICook({ recipes, onOpen }: { recipes: Recipe[]; o
                 {missing.join(', ')}
               </p>
               <button className="link small" onClick={() => buyMissing(r, missingLines)}>
-                🛒 Fehlendes auf die Einkaufsliste
+                <Icon e="🛒" /> Fehlendes auf die Einkaufsliste
               </button>
             </>
           )}

@@ -1,4 +1,5 @@
 import { addDoc, collection, deleteDoc, doc, onSnapshot, serverTimestamp, setDoc, updateDoc, type Timestamp } from 'firebase/firestore'
+import Icon from '../components/Icon'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { db } from '../firebase'
 import { useMembers } from '../members'
@@ -110,7 +111,7 @@ export default function Board() {
           }}
         />
         <button className="primary" disabled={!text.trim()}>
-          📌 Anheften
+          <Icon e="📌" /> Anheften
         </button>
       </form>
       {loaded && sorted.length === 0 && <p className="muted placeholder">Noch nichts angeheftet.</p>}
@@ -130,7 +131,7 @@ export default function Board() {
                 {n.by === me ? 'Ich' : nameOf(n.by)} · {ago(when(n))}
               </span>
               <button className="icon-btn" aria-label="Bearbeiten" title="Bearbeiten" onClick={() => setEditing(n.id)}>
-                ✏️
+                <Icon e="✏️" />
               </button>
               <button
                 className="icon-btn"
@@ -138,7 +139,7 @@ export default function Board() {
                 title={n.pinned ? 'Nicht mehr oben halten' : 'Oben halten'}
                 onClick={() => updateDoc(doc(col, n.id), { pinned: !n.pinned })}
               >
-                {n.pinned ? '📍' : '📌'}
+                <Icon e={n.pinned ? '📍' : '📌'} />
               </button>
               <button className="icon-btn" aria-label="Erledigt, entfernen" title="Erledigt, entfernen" onClick={() => remove(n)}>
                 ✓

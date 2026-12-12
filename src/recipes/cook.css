@@ -24,3 +24,7 @@
 .can-cook-head > span:last-child { display: flex; flex-direction: column; min-width: 0; }
 .can-cook-head .t { font-weight: 600; }
 .can-cook .ok { color: var(--green); font-weight: 600; }
+.ico.filled { fill: currentColor; }
+.fav-btn .ico { width: 1.4rem; height: 1.4rem; }
+.recipe-card .fav .ico { width: 0.9rem; height: 0.9rem; color: #d64545; }
+.fav-btn .ico.filled { color: #d64545; }

@@ -1,4 +1,5 @@
 import { addDoc, collection, deleteDoc, doc, onSnapshot, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore'
+import Icon from '../components/Icon'
 import { useEffect, useMemo, useState } from 'react'
 import { db } from '../firebase'
 import { useMembers } from '../members'
@@ -129,7 +130,7 @@ function InfoForm({
       <div className="chips">
         {KINDS.map((k) => (
           <button type="button" key={k.id} className={d.kind === k.id ? 'chip active' : 'chip'} onClick={() => set({ kind: k.id })}>
-            {k.icon} {k.label}
+            <Icon e={k.icon} /> {k.label}
           </button>
         ))}
       </div>
@@ -175,7 +176,7 @@ function InfoForm({
           <button className="primary">Fertig</button>
           {onDelete && (
             <button type="button" className="link small danger-btn" onClick={onDelete}>
-              🗑️ Eintrag löschen
+              <Icon e="🗑️" /> Eintrag löschen
             </button>
           )}
         </>
@@ -291,7 +292,7 @@ export default function Knowledge({ openId, onOpened }: { openId?: string | null
     <li key={info.id} id={`info-${info.id}`} className="info-item">
       <div className="info-row">
       <button className="info-head" onClick={() => setOpen(open === info.id ? null : info.id)} aria-expanded={open === info.id}>
-        <span className="info-icon">{kindOf(info.kind).icon}</span>
+        <span className="info-icon"><Icon e={kindOf(info.kind).icon} /></span>
         <span className="info-title">
           {info.title}
           {info.deadline && (
@@ -305,15 +306,15 @@ export default function Knowledge({ openId, onOpened }: { openId?: string | null
         </span>
       </button>
       <button className="icon-btn info-edit-btn" aria-label={`${info.title} bearbeiten`} onClick={() => setEditing(info.id)}>
-        ✏️
+        <Icon e="✏️" />
       </button>
       </div>
       {open === info.id && (
         <div className="info-body stack">
           <InfoTextEditor hid={hid} info={info} />
           <div className="btn-row">
-            {info.text && <button onClick={() => copy(info)}>{copied === info.id ? 'Kopiert ✓' : '📋 Kopieren'}</button>}
-            <button onClick={() => setEditing(info.id)}>✏️ Titel, Art & Frist</button>
+            {info.text && <button onClick={() => copy(info)}>{copied === info.id ? 'Kopiert ✓' : <><Icon e="📋" /> Kopieren</>}</button>}
+            <button onClick={() => setEditing(info.id)}><Icon e="✏️" /> Titel, Art & Frist</button>
           </div>
         </div>
       )}
@@ -333,14 +334,14 @@ export default function Knowledge({ openId, onOpened }: { openId?: string | null
       )}
       {soon.length > 0 && (
         <section>
-          <h3 className="group-title">⏳ Bald fällig</h3>
+          <h3 className="group-title"><Icon e="⏳" /> Bald fällig</h3>
           <ul className="list card">{soon.map(row)}</ul>
         </section>
       )}
       {groups.map((g) => (
         <section key={g.id}>
           <h3 className="group-title">
-            {g.icon} {g.label}
+            <Icon e={g.icon} /> {g.label}
           </h3>
           <ul className="list card">{g.items.map(row)}</ul>
         </section>

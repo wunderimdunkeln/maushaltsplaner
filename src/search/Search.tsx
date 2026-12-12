@@ -4,10 +4,11 @@ import { createPortal } from 'react-dom'
 import { db } from '../firebase'
 import { navigateTo } from '../deepLink'
 import { kindOf } from '../household/Knowledge'
+import Icon from '../components/Icon'
 import '../household/household.css'
 
 type Hit = { key: string; title: string; sub: string; icon: string; text: string; go: () => void }
-type Group = { id: string; label: string; hits: Hit[] }
+type Group = { id: string; groupIcon: string; label: string; hits: Hit[] }
 
 const norm = (s: string) =>
   s
@@ -38,7 +39,8 @@ async function loadAll(hid: string): Promise<Group[]> {
   const groups: Group[] = [
     {
       id: 'recipes',
-      label: '🍲 Rezepte',
+      groupIcon: '🍲',
+      label: 'Rezepte',
       hits: (recipes?.docs ?? []).map((d) => {
         const r = d.data()
         return {
@@ -53,7 +55,8 @@ async function loadAll(hid: string): Promise<Group[]> {
     },
     {
       id: 'tasks',
-      label: '✅ Aufgaben',
+      groupIcon: '✅',
+      label: 'Aufgaben',
       hits: (tasks?.docs ?? []).map((d) => {
         const t = d.data()
         return {
@@ -68,7 +71,8 @@ async function loadAll(hid: string): Promise<Group[]> {
     },
     {
       id: 'reminders',
-      label: '⏰ Erinnerungen',
+      groupIcon: '⏰',
+      label: 'Erinnerungen',
       hits: (reminders?.docs ?? [])
         .filter((d) => !d.get('skipped'))
         .map((d) => {
@@ -85,7 +89,8 @@ async function loadAll(hid: string): Promise<Group[]> {
     },
     {
       id: 'shopping',
-      label: '🛒 Einkauf',
+      groupIcon: '🛒',
+      label: 'Einkauf',
       hits: (items?.docs ?? []).map((d) => {
         const i = d.data()
         return {
@@ -100,7 +105,8 @@ async function loadAll(hid: string): Promise<Group[]> {
     },
     {
       id: 'expenses',
-      label: '💶 Ausgaben',
+      groupIcon: '💶',
+      label: 'Ausgaben',
       hits: (expenses?.docs ?? [])
         .sort((a, b) => s(b.get('date')).localeCompare(s(a.get('date'))))
         .map((d) => {
@@ -118,7 +124,8 @@ async function loadAll(hid: string): Promise<Group[]> {
     },
     {
       id: 'notes',
-      label: '📌 Pinnwand',
+      groupIcon: '📌',
+      label: 'Pinnwand',
       hits: (notes?.docs ?? []).map((d) => ({
         key: d.id,
         icon: '📌',
@@ -130,7 +137,8 @@ async function loadAll(hid: string): Promise<Group[]> {
     },
     {
       id: 'infos',
-      label: '📒 Haushaltswissen',
+      groupIcon: '📒',
+      label: 'Haushaltswissen',
       hits: (infos?.docs ?? []).map((d) => {
         const i = d.data()
         return {
@@ -224,7 +232,7 @@ export default function Search({ hid, onClose }: { hid: string; onClose: () => v
           return (
             <section key={g.id}>
               <h3 className="group-title search-group">
-                {g.label} ({g.hits.length})
+                <Icon e={g.groupIcon} /> {g.label} ({g.hits.length})
               </h3>
               <div className="card" style={{ padding: 0 }}>
                 {(all ? g.hits : g.hits.slice(0, PER_GROUP)).map((h) => (
@@ -236,7 +244,7 @@ export default function Search({ hid, onClose }: { hid: string; onClose: () => v
                       h.go()
                     }}
                   >
-                    <span>{h.icon}</span>
+                    <span><Icon e={h.icon} /></span>
                     <span style={{ minWidth: 0 }}>
                       <span className="t">{highlight(h.title, words)}</span>
                       {h.sub && <span className="s">{h.sub}</span>}

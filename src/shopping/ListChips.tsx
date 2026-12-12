@@ -1,4 +1,5 @@
 import { doc, updateDoc, writeBatch } from 'firebase/firestore'
+import Icon from '../components/Icon'
 import { useState } from 'react'
 import { db } from '../firebase'
 import type { ShoppingListInfo } from '../session'
@@ -91,7 +92,7 @@ export default function ListChips({ hid, lists, activeId, counts, items, onChoos
               }
             }}
           >
-            {l.icon} {l.name}
+            <Icon e={l.icon} /> {l.name}
             {(counts[l.id] ?? 0) > 0 && <span className="muted"> {counts[l.id]}</span>}
             {l.id === activeId && l.id !== MAIN_LIST.id && <span aria-hidden> ⌄</span>}
           </button>
@@ -113,10 +114,10 @@ export default function ListChips({ hid, lists, activeId, counts, items, onChoos
             </>
           )}
           <button className="chip" onClick={rename}>
-            ✏️ Umbenennen
+            <Icon e="✏️" /> Umbenennen
           </button>
           <button className="chip danger" onClick={remove}>
-            🗑️ Liste löschen
+            <Icon e="🗑️" /> Liste löschen
           </button>
         </div>
       )}

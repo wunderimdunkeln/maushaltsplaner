@@ -1,14 +1,15 @@
 import { useState, type ReactNode } from 'react'
+import Icon from '../components/Icon'
 import { useDeepLink } from '../deepLink'
 import Board from './Board'
 import Knowledge from './Knowledge'
 import './household.css'
 
 type Sub = 'pinnwand' | 'wissen' | 'einstellungen'
-const SUBS: { id: Sub; label: string }[] = [
-  { id: 'pinnwand', label: '📌 Pinnwand' },
-  { id: 'wissen', label: '📒 Wissen' },
-  { id: 'einstellungen', label: '⚙️ Einstellungen' },
+const SUBS: { id: Sub; label: string; icon: string }[] = [
+  { id: 'pinnwand', label: 'Pinnwand', icon: '📌' },
+  { id: 'wissen', label: 'Wissen', icon: '📒' },
+  { id: 'einstellungen', label: 'Einstellungen', icon: '⚙️' },
 ]
 
 /** Haushalt-Tab: Pinnwand, Haushaltswissen und Einstellungen */
@@ -30,7 +31,7 @@ export default function HouseholdTab({ settings }: { settings: ReactNode }) {
       <div className="segmented household-tabs" role="tablist">
         {SUBS.map((s) => (
           <button key={s.id} role="tab" aria-selected={sub === s.id} className={sub === s.id ? 'active' : ''} onClick={() => setSub(s.id)}>
-            {s.label}
+            <Icon e={s.icon} /> {s.label}
           </button>
         ))}
       </div>
