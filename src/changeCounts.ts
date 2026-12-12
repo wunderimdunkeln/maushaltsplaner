@@ -56,6 +56,10 @@ export function useChangeCounts(uid: string | undefined, hid: string | undefined
     const baselines = Object.fromEntries(tabs.map((t) => [t, load(uid, hid, t)])) as Record<CountedTab, Baseline>
     const current = Object.fromEntries(tabs.map((t) => [t, {} as Record<string, string>])) as Record<CountedTab, Record<string, string>>
     const ownPending = new Set<string>()
+    // Sammlungen, die schon einen vom Server bestätigten Stand geliefert haben. Vorher wird nicht
+    // gezählt: Beim Neuladen kommen die Sammlungen nacheinander (und erst aus dem Gerätespeicher),
+    // sonst gälten alle noch nicht geladenen Einträge kurz als "neu" bzw. "gelöscht".
+    const ready = new Set<string>()
     const saveTimers: Partial<Record<CountedTab, ReturnType<typeof setTimeout>>> = {}
 
     const save = (tab: CountedTab) => {
@@ -72,6 +76,10 @@ export function useChangeCounts(uid: string | undefined, hid: string | undefined
     const recount = () => {
       const next = {} as Record<CountedTab, number>
       for (const tab of tabs) {
+        if (!SOURCES[tab].every((c) => ready.has(c))) {
+          next[tab] = 0
+          continue
+        }
         const cur = current[tab]
         const base = baselines[tab].docs
         let n = 0
@@ -86,9 +94,16 @@ export function useChangeCounts(uid: string | undefined, hid: string | undefined
     const accept = (tab: string) => {
       if (!(tab in SOURCES) || document.visibilityState !== 'visible') return
       const t = tab as CountedTab
-      // Wer den Tab ansieht, hat alles gesehen: Stand übernehmen (auch beim allerersten Start)
-      baselines[t].init = [...SOURCES[t]]
-      baselines[t].docs = { ...current[t] }
+      // Wer den Tab ansieht, hat alles gesehen: Stand übernehmen (auch beim allerersten Start).
+      // Nur für schon geladene Sammlungen, sonst würde ein noch leerer Stand den gespeicherten überschreiben.
+      const base = baselines[t]
+      for (const coll of SOURCES[t]) {
+        if (!ready.has(coll)) continue
+        const prefix = `${coll}/`
+        if (!base.init.includes(coll)) base.init.push(coll)
+        for (const k of Object.keys(base.docs)) if (k.startsWith(prefix)) delete base.docs[k]
+        for (const [k, v] of Object.entries(current[t])) if (k.startsWith(prefix)) base.docs[k] = v
+      }
       save(t)
       recount()
     }
@@ -102,6 +117,7 @@ export function useChangeCounts(uid: string | undefined, hid: string | undefined
           // Datenstand nie eine "vom Server bestätigt"-Antwort und der Zähler bleibt uninitialisiert
           { includeMetadataChanges: true },
           (snap) => {
+          if (!snap.metadata.fromCache) ready.add(coll)
           const prefix = `${coll}/`
           const cur = current[tab]
           for (const k of Object.keys(cur)) if (k.startsWith(prefix)) delete cur[k]
