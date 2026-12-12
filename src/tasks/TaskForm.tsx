@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { SaveStatus, useAutoSave } from '../components/autosave'
 import { WEEKDAY_NAMES, alignToRule, repeatLabel, today, unitLabel, weekOfMonth, weekdayOf, isLastWeekdayOfMonth, type MonthRule, type AssignMode, type Repeat, type RepeatUnit, type Task, type TaskDraft } from './schedule'
 
 type Props = {
@@ -7,6 +8,8 @@ type Props = {
   nameOf: (uid: string) => string
   initial?: Task
   onSave: (draft: TaskDraft) => Promise<void>
+  /** Beim Bearbeiten: jede Änderung direkt speichern (ohne Speichern-Knopf) */
+  onAutoSave?: (draft: TaskDraft) => Promise<void>
   onDelete?: () => Promise<void>
   onCancel: () => void
 }
@@ -20,7 +23,7 @@ const presets: { id: string; repeat: Repeat | null }[] = [
 ]
 const sameRepeat = (a: Repeat | null, b: Repeat | null) => (!a && !b) || (!!a && !!b && a.every === b.every && a.unit === b.unit)
 
-export default function TaskForm({ members, me, nameOf, initial, onSave, onDelete, onCancel }: Props) {
+export default function TaskForm({ members, me, nameOf, initial, onSave, onAutoSave, onDelete, onCancel }: Props) {
   const multi = members.length > 1
   const [title, setTitle] = useState(initial?.title ?? '')
   const [note, setNote] = useState(initial?.note ?? '')
@@ -64,27 +67,39 @@ export default function TaskForm({ members, me, nameOf, initial, onSave, onDelet
   // Beim Abwechseln: wer ist (als Nächstes) dran?
   const rotationAssignee = rotation.includes(assignee) ? assignee : rotation[0]
 
+  function buildDraft(): TaskDraft | null {
+    if (!title.trim()) return null
+    const dueValue = due || null
+    const start = effectiveRepeat && !dueValue ? today() : dueValue
+    // Bei festen Tagen auf den ersten passenden Tag ab dem gewählten Datum legen
+    const aligned = start && effectiveRepeat && fixedRhythm ? alignToRule(effectiveRepeat, start) : start
+    return {
+      title: title.trim(),
+      note: note.trim(),
+      due: aligned,
+      repeat: effectiveRepeat,
+      fixedRhythm: !!effectiveRepeat && fixedRhythm,
+      anchor: effectiveRepeat && fixedRhythm ? (aligned ?? today()) : null,
+      assignMode: effectiveMode,
+      assignee: effectiveMode === 'anyone' ? null : effectiveMode === 'rotate' ? rotationAssignee : assignee,
+      rotation: effectiveMode === 'rotate' ? rotation : [],
+      createdBy: initial?.createdBy ?? me,
+    }
+  }
+  const draft = buildDraft()
+  const auto = !!initial && !!onAutoSave
+  const { state: saveState } = useAutoSave(auto ? draft : null, onAutoSave)
+
   async function submit(e: FormEvent) {
     e.preventDefault()
-    if (!title.trim() || busy) return
+    if (auto) {
+      ;(document.activeElement as HTMLElement | null)?.blur()
+      return
+    }
+    if (!draft || busy) return
     setBusy(true)
     try {
-      const dueValue = due || null
-      const start = effectiveRepeat && !dueValue ? today() : dueValue
-      // Bei festen Tagen auf den ersten passenden Tag ab dem gewählten Datum legen
-      const aligned = start && effectiveRepeat && fixedRhythm ? alignToRule(effectiveRepeat, start) : start
-      await onSave({
-        title: title.trim(),
-        note: note.trim(),
-        due: aligned,
-        repeat: effectiveRepeat,
-        fixedRhythm: !!effectiveRepeat && fixedRhythm,
-        anchor: effectiveRepeat && fixedRhythm ? (aligned ?? today()) : null,
-        assignMode: effectiveMode,
-        assignee: effectiveMode === 'anyone' ? null : effectiveMode === 'rotate' ? rotationAssignee : assignee,
-        rotation: effectiveMode === 'rotate' ? rotation : [],
-        createdBy: initial?.createdBy ?? me,
-      })
+      await onSave(draft)
     } finally {
       setBusy(false)
     }
@@ -289,14 +304,23 @@ export default function TaskForm({ members, me, nameOf, initial, onSave, onDelet
         <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="z. B. auch Spiegel und Armaturen" />
       </label>
 
-      <div className="form-actions">
-        <button type="button" onClick={onCancel}>
-          Abbrechen
-        </button>
-        <button className="primary" disabled={!title.trim() || busy}>
-          Speichern
-        </button>
-      </div>
+      {auto ? (
+        <>
+          <SaveStatus state={saveState} invalid={draft ? undefined : 'Ohne Titel wird nicht gespeichert'} />
+          <button type="button" className="primary" onClick={onCancel}>
+            Fertig
+          </button>
+        </>
+      ) : (
+        <div className="form-actions">
+          <button type="button" onClick={onCancel}>
+            Abbrechen
+          </button>
+          <button className="primary" disabled={!title.trim() || busy}>
+            Anlegen
+          </button>
+        </div>
+      )}
       {onDelete &&
         (confirmDelete ? (
           <div className="form-actions">

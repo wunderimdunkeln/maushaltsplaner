@@ -138,16 +138,33 @@ export default function Costs() {
     noteCost(hid, { type, title: e.title, amount: e.amount, share: partnerShare(e.shares), group: groupName })
   }
 
+  const changedVs = (before: Expense | undefined, draft: ExpenseDraft) =>
+    !before ||
+    before.amount !== draft.amount ||
+    before.title !== draft.title ||
+    before.paidBy !== draft.paidBy ||
+    JSON.stringify(before.shares) !== JSON.stringify(draft.shares)
+
+  // Beim Bearbeiten wird automatisch gespeichert; Benachrichtigung erst beim Schließen, einmal
+  const edited = useRef<{ before: Expense; draft: ExpenseDraft } | null>(null)
+  useEffect(() => {
+    if (view.type === 'edit') return
+    const e = edited.current
+    edited.current = null
+    if (e && changedVs(e.before, e.draft)) notify(e.draft, 'edited')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view.type])
+
+  const deleted = useRef<string | null>(null)
+  async function autoSaveExpense(draft: ExpenseDraft, before: Expense) {
+    if (deleted.current === before.id) return
+    edited.current = { before: edited.current?.before ?? before, draft }
+    await updateDoc(doc(col, before.id), { ...draft, updatedAt: serverTimestamp() })
+  }
+
   async function saveExpense(draft: ExpenseDraft, id?: string) {
     if (id) {
-      const before = allExpenses.find((e) => e.id === id)
-      const changed =
-        !before ||
-        before.amount !== draft.amount ||
-        before.title !== draft.title ||
-        before.paidBy !== draft.paidBy ||
-        JSON.stringify(before.shares) !== JSON.stringify(draft.shares)
-      if (changed) notify(draft, 'edited')
+      if (changedVs(allExpenses.find((e) => e.id === id), draft)) notify(draft, 'edited')
     } else notify(draft, 'added')
     if (id) await updateDoc(doc(col, id), { ...draft, updatedAt: serverTimestamp() })
     else await addDoc(col, { ...draft, groupId: group?.id ?? GENERAL_GROUP.id, createdAt: serverTimestamp() })
@@ -157,6 +174,8 @@ export default function Costs() {
   async function remove(id: string) {
     const before = allExpenses.find((e) => e.id === id)
     if (before && before.kind === 'expense') notify(before, 'deleted')
+    deleted.current = id
+    edited.current = null
     await deleteDoc(doc(col, id))
     setView({ type: 'list' })
   }
@@ -207,12 +226,12 @@ export default function Costs() {
         entryCount={expenses.length}
         moveTargets={groups.filter((g) => g.id !== group.id)}
         onCancel={() => setView({ type: 'list' })}
-        onSave={async (name, icon, makeDefault) => {
+        onSave={async () => setView({ type: 'list' })}
+        onAutoSave={async (name, icon, makeDefault) => {
           if (group.id === GENERAL_GROUP.id) await updateDoc(householdRef, { 'costs.general.name': name, 'costs.general.icon': icon })
           else await updateDoc(doc(db, 'households', hid, 'expenseGroups', group.id), { name, icon })
           if (makeDefault !== (defaultGroup === group.id))
             await updateDoc(householdRef, { 'costs.defaultGroup': makeDefault ? group.id : null })
-          setView({ type: 'list' })
         }}
         onDelete={async (moveTo) => {
           if (moveTo) {
@@ -241,6 +260,7 @@ export default function Costs() {
         nameOf={nameOf}
         initial={initial}
         onSave={(d) => saveExpense(d, initial?.id)}
+        onAutoSave={initial ? (d) => autoSaveExpense(d, initial) : undefined}
         onDelete={initial ? () => remove(initial.id) : undefined}
         onCancel={() => setView({ type: 'list' })}
       />

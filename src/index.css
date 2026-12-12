@@ -290,3 +290,4 @@ button.link.small { align-self: flex-start; padding: 0; }
 .btn-row > button { flex: 1; }
 .timer-alarm-icon { font-size: 3rem; animation: timer-shake 0.5s ease-in-out infinite; }
 @keyframes timer-shake { 0%, 100% { transform: rotate(-12deg); } 50% { transform: rotate(12deg); } }
+.save-status { margin: 0; text-align: center; }

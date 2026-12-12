@@ -11,7 +11,7 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { db } from '../firebase'
 import { noteTask } from '../notifications'
 import { useMembers } from '../members'
@@ -245,6 +245,7 @@ function TaskList() {
         nameOf={nameOf}
         initial={initial}
         onSave={(d) => save(d, initial?.id)}
+        onAutoSave={initial ? (d) => updateDoc(doc(col, initial.id), { ...d, updatedAt: serverTimestamp() }) : undefined}
         onDelete={initial ? () => remove(initial.id) : undefined}
         onCancel={() => setView({ type: 'list' })}
       />
@@ -341,7 +342,6 @@ function TaskList() {
                 onQuickOpen={() => setQuick(t.id)}
                 onQuickClose={() => setQuick(null)}
                 onQuickSave={async (title, due) => {
-                  setQuick(null)
                   const changes: Partial<Task> = {}
                   if (title && title !== t.title) changes.title = title
                   if (due !== t.due && (due || !t.repeat)) changes.due = due
@@ -431,6 +431,36 @@ type ItemProps = {
 
 function TaskItem({ task: t, now, me, multi, nameOf, onDone, onSkip, onHandOver, handOverTo, onEdit, onDelete, quick, onQuickOpen, onQuickClose, onQuickSave }: ItemProps) {
   const [menu, setMenu] = useState(false)
+  const quickForm = useRef<HTMLFormElement>(null)
+  const lastSent = useRef('')
+  // Schnellbearbeitung: Änderungen sofort speichern, Schließen per Enter oder Tippen daneben
+  function saveQuick(close: boolean) {
+    const f = quickForm.current?.elements
+    if (f) {
+      const title = (f.namedItem('taskTitle') as HTMLInputElement).value.trim()
+      const due = (f.namedItem('taskDue') as HTMLInputElement).value || null
+      const key = `${title}|${due}`
+      if (key !== lastSent.current) {
+        lastSent.current = key
+        onQuickSave(title, due)
+      }
+    }
+    if (close) onQuickClose()
+  }
+  const saveQuickRef = useRef(saveQuick)
+  useLayoutEffect(() => {
+    saveQuickRef.current = saveQuick
+  })
+  useEffect(() => {
+    if (!quick) return
+    lastSent.current = `${t.title}|${t.due ?? null}`
+    const onDown = (e: PointerEvent) => {
+      if (!quickForm.current?.contains(e.target as Node)) saveQuickRef.current(true)
+    }
+    window.addEventListener('pointerdown', onDown, true)
+    return () => window.removeEventListener('pointerdown', onDown, true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quick])
   const who =
     !multi ? null : t.assignMode === 'anyone' ? 'wer Zeit hat' : t.assignee ? (t.assignee === me ? 'du' : nameOf(t.assignee)) : null
   const overdue = !!t.due && t.due < now
@@ -447,23 +477,23 @@ function TaskItem({ task: t, now, me, multi, nameOf, onDone, onSkip, onHandOver,
       <button className="check" onClick={onDone} aria-label="Erledigt" />
       {quick ? (
         <form
+          ref={quickForm}
           className="quick-edit"
           onSubmit={(e) => {
             e.preventDefault()
-            const f = e.currentTarget.elements
-            const title = (f.namedItem('taskTitle') as HTMLInputElement).value.trim()
-            const due = (f.namedItem('taskDue') as HTMLInputElement).value || null
-            onQuickSave(title, due)
+            saveQuick(true)
           }}
         >
-          <input name="taskTitle" defaultValue={t.title} placeholder="Aufgabe" autoComplete="off" enterKeyHint="done" autoFocus />
-          <input name="taskDue" type="date" defaultValue={t.due ?? ''} className="quick-date" />
-          <button className="primary" aria-label="Speichern">
-            ✓
-          </button>
-          <button type="button" className="icon-btn" aria-label="Abbrechen" onClick={onQuickClose}>
-            ✕
-          </button>
+          <input
+            name="taskTitle"
+            defaultValue={t.title}
+            placeholder="Aufgabe"
+            autoComplete="off"
+            enterKeyHint="done"
+            autoFocus
+            onBlur={() => saveQuick(false)}
+          />
+          <input name="taskDue" type="date" defaultValue={t.due ?? ''} className="quick-date" onChange={() => saveQuick(false)} />
         </form>
       ) : (
       <div className="task-main" onClick={onEdit}>
