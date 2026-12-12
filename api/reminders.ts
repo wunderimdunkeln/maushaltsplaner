@@ -25,6 +25,7 @@ function finish(r: Reminder, members: string[], now: number, extra: Record<strin
 }
 
 const MAX_LATE = 16 * 60 * 60 * 1000
+const FULL_SWEEP = 6 * 60 * 60 * 1000
 
 async function processHousehold(
   db: import('firebase-admin/firestore').Firestore,
@@ -35,8 +36,18 @@ async function processHousehold(
   const { FieldValue } = await import('firebase-admin/firestore')
   const household = await db.doc(`households/${hid}`).get()
   const members: string[] = household.get('members') ?? []
-  const due = (await db.collection(`households/${hid}/reminders`).where('done', '==', false).get()).docs.filter(
-    (d) => ((d.get('fireAt') as number | undefined) ?? Infinity) <= now,
+  // Lesezugriffe sparen (Firestore-Gratiskontingent: 50.000 pro Tag): Normalerweise nur Erinnerungen lesen,
+  // die in den letzten MAX_LATE fällig wurden. Alle FULL_SWEEP einmal alle offenen lesen, damit auch länger
+  // verpasste Termine verworfen bzw. Serien weitergeschaltet werden (z. B. nachdem der Zeitplan ausgefallen war).
+  const col = db.collection(`households/${hid}/reminders`)
+  const lastSweep = (household.get('remindersSweptAt') as number | undefined) ?? 0
+  const fullSweep = now - lastSweep > FULL_SWEEP
+  const snap = fullSweep
+    ? await col.where('done', '==', false).get()
+    : await col.where('fireAt', '>=', now - MAX_LATE).where('fireAt', '<=', now).get()
+  if (fullSweep) await household.ref.update({ remindersSweptAt: now })
+  const due = snap.docs.filter(
+    (d) => d.get('done') === false && ((d.get('fireAt') as number | undefined) ?? Infinity) <= now,
   )
   // Urlaub mit pausierten Erinnerungen: fällige Erinnerungen still als erledigt markieren
   const vacation = household.get('vacation') as { from?: string; to?: string; pauseReminders?: boolean } | undefined
