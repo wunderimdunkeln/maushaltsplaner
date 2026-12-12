@@ -3,6 +3,7 @@ import { initAdmin } from './_lib/admin.js'
 import { verifyUser } from './_lib/auth.js'
 import { isQuietNow, type QuietHours } from './_lib/quiet.js'
 import { checkCron } from './_lib/cron.js'
+import { nextOccurrence, type SeriesLike } from './_lib/reminderSeries.js'
 
 // Erinnerungen (households/{id}/reminders) zur eingestellten Uhrzeit an alle im Haushalt schicken.
 //
@@ -14,7 +15,14 @@ import { checkCron } from './_lib/cron.js'
 // Wer gerade Nachtruhe hat, bekommt die verpassten Erinnerungen nach der Nachtruhe als einen Gesamtbericht.
 // Erinnerungen, die länger als MAX_LATE zurückliegen (z. B. weil der Zeitplan ausgefallen war), werden verworfen.
 
-type Reminder = { title?: string; body?: string; fireAt?: number; pending?: string[]; done?: boolean }
+type Reminder = { title?: string; body?: string; fireAt?: number; pending?: string[]; done?: boolean } & Partial<SeriesLike>
+
+/** Wiederkehrende Erinnerung: auf den nächsten Termin vorrücken; sonst erledigt */
+function finish(r: Reminder, members: string[], now: number, extra: Record<string, unknown> = {}) {
+  const next = r.date && r.time ? nextOccurrence(r as SeriesLike, Math.max(now, r.fireAt ?? 0)) : null
+  if (next) return { date: next.date, fireAt: next.fireAt, dates: next.dates, pending: members, done: false, lastSentAt: now }
+  return { done: true, pending: [], ...extra }
+}
 
 const MAX_LATE = 16 * 60 * 60 * 1000
 
@@ -43,7 +51,7 @@ async function processHousehold(
   for (const doc of due) {
     const r = doc.data() as Reminder
     if (now - (r.fireAt ?? now) > MAX_LATE) {
-      await doc.ref.update({ done: true, pending: [], expired: true })
+      await doc.ref.update(finish(r, members, now, { expired: true }))
       continue
     }
     items.push({ doc, r, pending: (r.pending ?? members).filter((u) => members.includes(u)) })
@@ -98,7 +106,7 @@ async function processHousehold(
     const done = delivered.get(it.doc.id)
     if (!done) continue
     const still = it.pending.filter((u) => !done.has(u))
-    await it.doc.ref.update({ pending: still, done: still.length === 0, ...(still.length === 0 ? { sentAt: now } : {}) })
+    await it.doc.ref.update(still.length ? { pending: still } : finish(it.r, members, now, { sentAt: now }))
   }
   return sent
 }
