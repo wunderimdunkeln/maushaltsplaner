@@ -187,6 +187,8 @@ textarea {
 .list-reveal { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.2s ease, margin-top 0.2s ease; }
 .list-reveal > * { overflow: hidden; min-height: 0; }
 .list-reveal.shown { grid-template-rows: 1fr; margin-top: 0.5rem; }
+/* Plus-Knopf der Einkaufsliste immer deckend, auch wenn noch nichts eingetippt ist */
+.shop-top .add-row button.primary:disabled { opacity: 1; }
 .chips.scroll { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 0.25rem; }
 .chips.scroll .chip { flex: none; }
 .chip.static { border: 1px solid var(--border); background: var(--card); }
