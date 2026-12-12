@@ -1,0 +1,1 @@
+Runterziehen lädt die App nicht mehr neu, die Inhalte aktualisieren sich ohnehin automatisch.
