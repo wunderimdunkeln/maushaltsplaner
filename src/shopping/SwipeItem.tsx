@@ -2,14 +2,22 @@ import { useRef, useState, type PointerEvent, type ReactNode } from 'react'
 
 const START = 10 // ab so vielen Pixeln seitwärts gilt es als Wischen
 const DONE = 0.35 // Anteil der Breite, ab dem beim Loslassen abgehakt wird
+const LEFT = 0.2 // Anteil der Breite nach links, ab dem die Schnellbearbeitung aufgeht
 
-type Props = { className: string; enabled: boolean; onSwipe: () => void; children: ReactNode }
+type Props = {
+  className: string
+  enabled: boolean
+  onSwipe: () => void
+  onSwipeLeft?: () => void
+  children: ReactNode
+}
 
 /**
  * Listenzeile, die sich nach rechts wischen lässt. Beim Wischen wird der Name
  * schrittweise durchgestrichen (CSS-Variable --strike von 0 bis 1).
+ * Nach links gewischt wird onSwipeLeft aufgerufen (Schnellbearbeitung).
  */
-export default function SwipeItem({ className, enabled, onSwipe, children }: Props) {
+export default function SwipeItem({ className, enabled, onSwipe, onSwipeLeft, children }: Props) {
   const [dx, setDx] = useState(0)
   const [phase, setPhase] = useState<'idle' | 'drag' | 'done'>('idle')
   const [width, setWidth] = useState(300)
@@ -33,7 +41,7 @@ export default function SwipeItem({ className, enabled, onSwipe, children }: Pro
         start.current = null // Scrollen
         return
       }
-      if (x < START) return
+      if (x < START && !(onSwipeLeft && x < -START)) return
       s.active = true
       setWidth(s.width)
       setPhase('drag')
@@ -43,7 +51,8 @@ export default function SwipeItem({ className, enabled, onSwipe, children }: Pro
         // egal
       }
     }
-    setDx(Math.max(0, x))
+    // Nach links nur ein Stück mitziehen
+    setDx(x > 0 ? x : onSwipeLeft ? Math.max(x, -s.width * 0.3) : 0)
   }
 
   function up() {
@@ -52,7 +61,11 @@ export default function SwipeItem({ className, enabled, onSwipe, children }: Pro
     if (!s?.active) return
     swiped.current = true
     setTimeout(() => (swiped.current = false), 100)
-    if (dx >= s.width * DONE) {
+    if (onSwipeLeft && dx <= -s.width * LEFT) {
+      setPhase('idle')
+      setDx(0)
+      onSwipeLeft()
+    } else if (dx >= s.width * DONE) {
       // Strich zu Ende ziehen, Zeile zurückgleiten lassen, dann abhaken
       setPhase('done')
       setDx(0)
@@ -66,10 +79,10 @@ export default function SwipeItem({ className, enabled, onSwipe, children }: Pro
     }
   }
 
-  const strike = phase === 'done' ? 1 : Math.min(1, dx / (width * DONE))
+  const strike = phase === 'done' ? 1 : Math.max(0, Math.min(1, dx / (width * DONE)))
   return (
     <li
-      className={`${className} swipe ${phase}`}
+      className={`${className} swipe ${phase}${dx < 0 ? ' left' : ''}`}
       style={{ transform: dx ? `translateX(${dx}px)` : undefined, ['--strike' as string]: strike }}
       onPointerDown={down}
       onPointerMove={move}

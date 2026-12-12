@@ -44,6 +44,7 @@ export default function ShoppingList() {
   const [history, setHistory] = useState<HistoryEntry[]>([])
   const [text, setText] = useState('')
   const [editing, setEditing] = useState<string | null>(null)
+  const [quick, setQuick] = useState<string | null>(null)
   const [hint, setHint] = useState('')
   const [undo, setUndo] = useState<Removed | null>(null)
   const undoTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -310,10 +311,39 @@ export default function ShoppingList() {
 
   function renderRow(item: Item, showIcon = false) {
     return (
-      <SwipeItem key={item.id} className={`item ${item.checked ? 'checked' : ''}`} enabled={!item.checked} onSwipe={() => toggle(item)}>
+      <SwipeItem key={item.id} className={`item ${item.checked ? 'checked' : ''}`} enabled={!item.checked && quick !== item.id}
+        onSwipe={() => toggle(item)}
+        onSwipeLeft={() => {
+          setEditing(null)
+          setQuick(item.id)
+        }}
+      >
         <button className="check" aria-label={item.checked ? 'Wieder offen' : 'Abhaken'} onClick={() => toggle(item)}>
           {item.checked ? '✓' : ''}
         </button>
+        {quick === item.id ? (
+          <form
+            className="quick-edit"
+            onSubmit={async (e) => {
+              e.preventDefault()
+              const f = e.currentTarget.elements
+              const qty = (f.namedItem('qty') as HTMLInputElement).value
+              const name = (f.namedItem('itemName') as HTMLInputElement).value
+              setQuick(null)
+              await changeQty(item, qty)
+              await rename(item, name)
+            }}
+          >
+            <input name="qty" defaultValue={item.qty ?? ''} placeholder="Menge" autoComplete="off" />
+            <input name="itemName" defaultValue={item.name} placeholder="Artikel" autoComplete="off" enterKeyHint="done" autoFocus />
+            <button className="primary" aria-label="Speichern">
+              ✓
+            </button>
+            <button type="button" className="icon-btn" aria-label="Abbrechen" onClick={() => setQuick(null)}>
+              ✕
+            </button>
+          </form>
+        ) : (
         <span
           className="name"
           onClick={() => !item.checked && setEditing(editing === item.id ? null : item.id)}
@@ -325,7 +355,8 @@ export default function ShoppingList() {
           </span>
           {item.need && <span className="need">für Rezepte: {item.need}</span>}
         </span>
-        {!item.checked && (
+        )}
+        {!item.checked && quick !== item.id && (
           <button className="icon-btn" aria-label="Bearbeiten" onClick={() => setEditing(editing === item.id ? null : item.id)}>
             ⋯
           </button>
