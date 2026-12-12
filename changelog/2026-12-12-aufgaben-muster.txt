@@ -1,0 +1,1 @@
+Aufgaben-Tab erkennt jetzt Muster: Wird eine Aufgabe wie „Pfand wegbringen“ regelmäßig erledigt, fragt die App nach, wenn sie wieder dran sein könnte, und kann sie direkt anlegen.
