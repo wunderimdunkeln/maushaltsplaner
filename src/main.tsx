@@ -3,7 +3,9 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import { isConfigured } from './firebaseConfig'
 import { initUpdates } from './update'
+import { applyTheme } from './theme'
 
+applyTheme()
 initUpdates()
 
 const root = createRoot(document.getElementById('root')!)

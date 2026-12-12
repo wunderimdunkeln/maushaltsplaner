@@ -1,0 +1,2 @@
+Darstellung im Haushalt-Tab: Hell, Dunkel oder wie das System
+Farbschema wählbar (Grün, Petrol, Blau, Violett, Beere, Orange, Schiefer)

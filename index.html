@@ -6,6 +6,18 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon-v3.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#2f7d5b" />
+    <script>
+      // Farbschema sofort anwenden, damit beim Start nichts aufblitzt (Logik wie in src/theme.ts)
+      try {
+        var A = { gruen: '#2f7d5b', petrol: '#1f7a7a', blau: '#2f6690', violett: '#6a4c93', beere: '#b23a5b', orange: '#c8651b', schiefer: '#4a5560' }
+        var m = localStorage.getItem('mhp-theme-mode') || 'system'
+        var dark = m === 'dark' || (m === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+        var c = A[localStorage.getItem('mhp-theme-accent')] || A.gruen
+        document.documentElement.style.setProperty('--green', c)
+        document.querySelector('meta[name="theme-color"]').setAttribute('content', c)
+      } catch (e) {}
+    </script>
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Maushaltsplaner" />
@@ -14,7 +26,7 @@
   <body>
     <div id="root">
       <!-- Startbildschirm, bis die App geladen ist -->
-      <div style="min-height:100dvh;display:flex;align-items:center;justify-content:center;background:#2f7d5b">
+      <div style="min-height:100dvh;display:flex;align-items:center;justify-content:center;background:var(--green,#2f7d5b)">
         <img src="/icon-192-v3.png" width="96" height="96" alt="" style="border-radius:22px" />
       </div>
     </div>
