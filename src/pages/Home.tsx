@@ -4,6 +4,7 @@ import { db } from '../firebase'
 import { enablePush, pushState, registerDevice, sendTest, type PushState } from '../notifications'
 import { logout, saveDisplayName, useSession } from '../session'
 import TabIcon from '../components/TabIcon'
+import { ACCENTS, getAccent, getMode, setAccent, setMode, type Mode } from '../theme'
 import { useChangeCounts, type CountedTab } from '../changeCounts'
 import { applyUpdate, checkForUpdate, fetchNewChanges, useUpdateState, type ChangelogEntry } from '../update'
 import ShoppingList from '../shopping/ShoppingList'
@@ -132,6 +133,58 @@ function PushSettings() {
   )
 }
 
+function AppearanceSettings() {
+  const [mode, setModeState] = useState<Mode>(getMode)
+  const [accent, setAccentState] = useState(getAccent)
+  const modes: { id: Mode; label: string }[] = [
+    { id: 'light', label: '☀️ Hell' },
+    { id: 'dark', label: '🌙 Dunkel' },
+    { id: 'system', label: '📱 System' },
+  ]
+  return (
+    <section className="card stack">
+      <h2>Darstellung</h2>
+      <div className="segmented" role="radiogroup" aria-label="Hell oder dunkel">
+        {modes.map((m) => (
+          <button
+            key={m.id}
+            role="radio"
+            aria-checked={mode === m.id}
+            className={mode === m.id ? 'active' : ''}
+            onClick={() => {
+              setMode(m.id)
+              setModeState(m.id)
+            }}
+          >
+            {m.label}
+          </button>
+        ))}
+      </div>
+      <p className="muted small">Farbe</p>
+      <div className="swatches" role="radiogroup" aria-label="Farbschema">
+        {ACCENTS.map((a) => (
+          <button
+            key={a.id}
+            role="radio"
+            aria-checked={accent === a.id}
+            aria-label={a.label}
+            title={a.label}
+            className={accent === a.id ? 'swatch active' : 'swatch'}
+            style={{ background: a.color }}
+            onClick={() => {
+              setAccent(a.id)
+              setAccentState(a.id)
+            }}
+          >
+            {accent === a.id ? '✓' : ''}
+          </button>
+        ))}
+      </div>
+      <p className="muted small">Gilt nur für dieses Gerät.</p>
+    </section>
+  )
+}
+
 function NameSettings() {
   const { user, profile } = useSession()
   const [name, setName] = useState(profile?.displayName?.includes('@') ? '' : (profile?.displayName ?? ''))
@@ -254,6 +307,7 @@ function Settings() {
         )}
       </section>
       <NameSettings />
+      <AppearanceSettings />
       <PushSettings />
       <BackupSettings />
       {!updateReady && <UpdateSettings />}
