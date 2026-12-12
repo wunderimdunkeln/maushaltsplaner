@@ -6,6 +6,13 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon-v3.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#2f7d5b" />
+    <meta name="color-scheme" content="light dark" />
+    <style>
+      /* Hintergrund passend zum Design schon vor dem Laden von CSS und JS (Farben wie --bg in src/index.css) */
+      html { background: #f6f7f5; color-scheme: light; }
+      html[data-theme='dark'] { background: #121614; color-scheme: dark; }
+      @media (prefers-color-scheme: dark) { html:not([data-theme]) { background: #121614; } }
+    </style>
     <script>
       // Farbschema sofort anwenden, damit beim Start nichts aufblitzt (Logik wie in src/theme.ts)
       try {
@@ -25,8 +32,8 @@
   </head>
   <body>
     <div id="root">
-      <!-- Startbildschirm, bis die App geladen ist -->
-      <div style="min-height:100dvh;display:flex;align-items:center;justify-content:center;background:var(--green,#2f7d5b)">
+      <!-- Startbildschirm, bis die App geladen ist (Hintergrund folgt Hell/Dunkel, siehe <style> oben) -->
+      <div style="min-height:100dvh;display:flex;align-items:center;justify-content:center;background:transparent">
         <img src="/icon-192-v3.png" width="96" height="96" alt="" style="border-radius:22px" />
       </div>
     </div>

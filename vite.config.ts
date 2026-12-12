@@ -55,7 +55,8 @@ export default defineConfig({
         // Neutral dunkel = passt zur Tab-Leiste im dunklen Design, egal welche Akzentfarbe gewählt ist.
         // Die obere Statusleiste folgt der gewählten Farbe über <meta name="theme-color"> (src/theme.ts).
         theme_color: '#1c221f',
-        background_color: '#f6f7f5',
+        // Hintergrund des Android-Startbildschirms (fest, nicht zur Laufzeit änderbar): dunkel wie --bg im dunklen Design
+        background_color: '#121614',
         display: 'standalone',
         start_url: '/',
         // Android: Rezept-Links aus dem Browser direkt an die App teilen

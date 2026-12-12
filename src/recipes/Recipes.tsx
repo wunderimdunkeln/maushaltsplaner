@@ -9,6 +9,7 @@ import './cook.css'
 import AddRecipe from './AddRecipe'
 import BulkImport from './BulkImport'
 import MealPlan from './MealPlan'
+import WhatCanICook from './WhatCanICook'
 import RecipeEditor from './RecipeEditor'
 import RecipeView from './RecipeView'
 import { emptyDraft, type Recipe, type RecipeDraft } from './types'
@@ -17,8 +18,9 @@ type View =
   | { mode: 'list' }
   | { mode: 'add' }
   | { mode: 'bulk'; drafts: RecipeDraft[] }
-  | { mode: 'view'; id: string; factor?: number; fromPlan?: boolean }
+  | { mode: 'view'; id: string; factor?: number; fromPlan?: boolean; fromPantry?: boolean }
   | { mode: 'plan' }
+  | { mode: 'pantry' }
   | { mode: 'edit'; id?: string; draft: RecipeDraft }
 
 type RecipeSort = 'title' | 'longAgo' | 'recent'
@@ -131,6 +133,10 @@ export default function Recipes({ sharedUrl, sharedText, onSharedHandled }: Prop
           <button className="link back" onClick={() => setView({ mode: 'plan' })}>
             ‹ Wochenplan
           </button>
+        ) : view.fromPantry ? (
+          <button className="link back" onClick={() => setView({ mode: 'pantry' })}>
+            ‹ Was kann ich kochen?
+          </button>
         ) : (
           back
         )}
@@ -172,6 +178,15 @@ export default function Recipes({ sharedUrl, sharedText, onSharedHandled }: Prop
               : undefined
           }
         />
+      </div>
+    )
+  }
+
+  if (view.mode === 'pantry') {
+    return (
+      <div className="stack">
+        {back}
+        <WhatCanICook recipes={recipes} onOpen={(id) => setView({ mode: 'view', id, fromPantry: true })} />
       </div>
     )
   }
@@ -256,9 +271,14 @@ export default function Recipes({ sharedUrl, sharedText, onSharedHandled }: Prop
         </button>
       </div>
       {recipes.length > 0 && (
-        <button className="plan-open" onClick={() => setView({ mode: 'plan' })}>
-          <Icon e="📅" /> Wochenplan
-        </button>
+        <div className="cook-row">
+          <button className="plan-open" onClick={() => setView({ mode: 'plan' })}>
+            <Icon e="📅" /> Wochenplan
+          </button>
+          <button className="plan-open" onClick={() => setView({ mode: 'pantry' })}>
+            <Icon e="🥕" /> Was kann ich kochen?
+          </button>
+        </div>
       )}
       {recipes.length > 0 && (
         <div className="segmented compact" role="radiogroup" aria-label="Sortierung">
