@@ -1,0 +1,1 @@
+Zähler in der Navigationsleiste bleiben nach dem Öffnen eines Tabs weg und zählen erst bei neuen Änderungen wieder hoch

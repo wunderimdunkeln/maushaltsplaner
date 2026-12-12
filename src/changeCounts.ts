@@ -86,7 +86,8 @@ export function useChangeCounts(uid: string | undefined, hid: string | undefined
     const accept = (tab: string) => {
       if (!(tab in SOURCES) || document.visibilityState !== 'visible') return
       const t = tab as CountedTab
-      if (baselines[t].init.length < SOURCES[t].length) return
+      // Wer den Tab ansieht, hat alles gesehen: Stand übernehmen (auch beim allerersten Start)
+      baselines[t].init = [...SOURCES[t]]
       baselines[t].docs = { ...current[t] }
       save(t)
       recount()
@@ -95,7 +96,12 @@ export function useChangeCounts(uid: string | undefined, hid: string | undefined
 
     const unsubs = tabs.flatMap((tab) =>
       SOURCES[tab].map((coll) =>
-        onSnapshot(collection(db, 'households', hid, coll), (snap) => {
+        onSnapshot(
+          collection(db, 'households', hid, coll),
+          // Auch reine Metadaten-Wechsel (Cache → Server) melden, sonst kommt bei unverändertem
+          // Datenstand nie eine "vom Server bestätigt"-Antwort und der Zähler bleibt uninitialisiert
+          { includeMetadataChanges: true },
+          (snap) => {
           const prefix = `${coll}/`
           const cur = current[tab]
           for (const k of Object.keys(cur)) if (k.startsWith(prefix)) delete cur[k]
@@ -126,7 +132,8 @@ export function useChangeCounts(uid: string | undefined, hid: string | undefined
           save(tab)
           if (activeRef.current === tab) accept(tab)
           else recount()
-        }),
+          },
+        ),
       ),
     )
 
