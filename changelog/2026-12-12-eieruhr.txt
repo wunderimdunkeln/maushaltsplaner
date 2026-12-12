@@ -1,0 +1,2 @@
+Eieruhr oben rechts im Rezepte-Tab: mehrere Timer gleichzeitig, eigene Timer speichern und auswählen
+Laufender Timer wird in jedem Tab oben angezeigt, beim Ablauf klingelt und vibriert die App

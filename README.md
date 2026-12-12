@@ -12,6 +12,7 @@ Läuft als installierbare Web-App (PWA) auf iPhone und Android, Daten liegen in 
 - `users/{uid}`: Name, `householdId`
 - `households/{id}`: Name, `members` (UIDs), `memberNames` (UID → Vorname), `inviteCode`
 - `households/{id}/expenseGroups`: Ausgabengruppen (Name, Symbol); Ausgaben ohne `groupId` gehören zu "Allgemein"
+- `households/{id}/timers`: gespeicherte Eieruhr-Timer (Name, Sekunden, Reihenfolge); laufende Timer nur im Gerät (localStorage)
 - `households/{id}/expenses`: Ausgaben und Ausgleichszahlungen (Beträge in Cent, `paidBy`, `shares` je UID)
 - `households/{id}/...`: alle Haushaltsdaten (Einkaufsliste, Rezepte, ...), nur für Mitglieder
 - `invites/{code}`: verweist auf den Haushalt, damit der Partner per Code beitreten kann

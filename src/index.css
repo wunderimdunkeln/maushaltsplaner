@@ -77,6 +77,11 @@ button.link { border: none; background: none; color: var(--green); }
   color: #fff;
   font-weight: 600;
   font-size: 1.15rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: calc(env(safe-area-inset-top) + 3.1rem);
 }
 .content { flex: 1; padding: 1rem; overflow-anchor: none; padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
 .placeholder { text-align: center; margin-top: 3rem; }
@@ -258,3 +263,30 @@ button.link.small { align-self: flex-start; padding: 0; }
 /* Kleiner Umschalter (Einkaufsliste: Laufweg / Kategorie) */
 .segmented.compact { border-radius: 8px; }
 .segmented.compact button { padding: 0.3rem 0.4rem; font-size: 0.8rem; line-height: 1.2; }
+
+/* Eieruhr */
+.topbar-btn { display: inline-flex; align-items: center; gap: 0.35rem; margin: -0.4rem -0.4rem -0.4rem 0; padding: 0.35rem 0.55rem; border: none; border-radius: 999px; background: transparent; color: #fff; font-weight: 600; font-variant-numeric: tabular-nums; }
+.topbar-btn.running { background: rgba(255, 255, 255, 0.2); }
+.topbar-btn-time { font-size: 0.95rem; }
+.sheet-backdrop { position: fixed; inset: 0; z-index: 20; background: rgba(0, 0, 0, 0.4); display: flex; align-items: flex-end; justify-content: center; }
+.sheet { width: 100%; max-width: 520px; max-height: 88dvh; overflow-y: auto; background: var(--bg); border-radius: 18px 18px 0 0; padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom)); }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; }
+.sheet-head h2 { margin: 0; }
+.preset-list { display: flex; flex-direction: column; gap: 0.4rem; }
+.preset { display: flex; align-items: center; gap: 0.25rem; background: var(--card); border: 1px solid var(--border); border-radius: 12px; }
+.preset-start { flex: 1; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; border: none; background: none; text-align: left; padding: 0.7rem 0.8rem; color: var(--text); font-weight: 400; }
+.preset-name { font-weight: 600; color: var(--text); }
+.preset-form { max-width: none; }
+.time-inputs input { width: 0; flex: 1; text-align: center; }
+.running-timer { display: flex; flex-direction: column; gap: 0.45rem; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 0.75rem; }
+.running-timer.ringing { border-color: var(--green); }
+.running-top { display: flex; justify-content: space-between; align-items: baseline; }
+.running-time { font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.timer-alarm { position: fixed; inset: 0; z-index: 30; background: rgba(0, 0, 0, 0.55); display: flex; align-items: center; justify-content: center; padding: 1rem; }
+.timer-alarm-box { width: 100%; max-width: 360px; background: var(--card); border-radius: 18px; padding: 1.25rem; text-align: center; display: flex; flex-direction: column; gap: 1rem; }
+.timer-alarm-box h2 { margin: 0; }
+.timer-alarm-box .btn-row { justify-content: center; }
+.btn-row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.btn-row > button { flex: 1; }
+.timer-alarm-icon { font-size: 3rem; animation: timer-shake 0.5s ease-in-out infinite; }
+@keyframes timer-shake { 0%, 100% { transform: rotate(-12deg); } 50% { transform: rotate(12deg); } }

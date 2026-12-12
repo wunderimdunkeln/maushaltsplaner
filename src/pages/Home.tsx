@@ -1,4 +1,5 @@
 import { doc, getDoc, setDoc } from 'firebase/firestore'
+import { EggTimerButton, TimerAlarm } from '../recipes/EggTimer'
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { db } from '../firebase'
 import { enablePush, pushState, registerDevice, sendTest, type PushState } from '../notifications'
@@ -403,7 +404,12 @@ export default function Home() {
   const current = tabs.find((t) => t.id === tab)!
   return (
     <div className="app">
-      <header className="topbar">{current.label}</header>
+      <header className="topbar">
+        <span>{current.label}</span>
+        {/* Eieruhr: im Rezepte-Tab immer, sonst nur solange ein Timer läuft */}
+        <EggTimerButton compact={tab !== 'recipes'} />
+      </header>
+      <TimerAlarm />
       <main className="content">
         {/* Einmal geöffnete Tabs bleiben im Hintergrund bestehen: Zurückwechseln geht sofort,
             ohne Daten neu zu laden. Nie geöffnete Tabs werden gar nicht erst geladen. */}
